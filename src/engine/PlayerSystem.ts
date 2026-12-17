@@ -226,6 +226,10 @@ export class PlayerSystem {
     if (this.invulnTimer > 0) this.invulnTimer--;
     if (this.swapAnimTimer > 0) this.swapAnimTimer--;
 
+    // Always keep focus state synced with Shift / mobile button even during deathbomb window
+    this.wasFocused = this.isFocused;
+    this.isFocused = input.isDown('focus');
+
     // Handle Deathbomb / Last Spell window!
     if (this.deathbombTimer > 0) {
       if (input.justPressed('bomb')) {
@@ -265,9 +269,7 @@ export class PlayerSystem {
       return;
     }
 
-    // Focus / Youkai swap
-    this.wasFocused = this.isFocused;
-    this.isFocused = input.isDown('focus');
+    // Focus / Youkai swap audio + ring
     if (this.isFocused !== this.wasFocused) {
       this.swapAnimTimer = 14;
       audio.playSfx(this.isFocused ? 'se_opshow' : 'se_ophide', 0.45, 80);
@@ -634,25 +636,31 @@ export class PlayerSystem {
     let spriteId = baseCycle;
     let flipX = false;
 
-    if (this.team.id === 0) {
-      // player00: 0..3 Reimu idle, 4..10 Reimu turn, 11..14 Yukari idle, 15..21 Yukari turn
+    if (this.team.id === 0 || this.team.id === 1) {
+      // player00 (Reimu/Yukari) & player01 (Marisa/Alice):
+      // 0..3 human idle, 4..10 human turn, 11..14 youkai idle, 15..21 youkai turn
       if (this.moveDir === 0) {
         spriteId = this.isFocused ? 11 + baseCycle : baseCycle;
       } else {
         spriteId = (this.isFocused ? 17 : 6) + (Math.floor(this.animFrame / 5) % 4);
         flipX = this.moveDir > 0;
       }
-    } else if (this.team.id === 1) {
-      // player01: 0..3 Marisa idle, 4..7 Alice idle
-      spriteId = this.isFocused ? 4 + baseCycle : baseCycle;
-      if (this.moveDir !== 0) flipX = this.moveDir > 0;
+    } else if (this.team.id === 2) {
+      // player02 (Sakuya/Remilia):
+      // 0..3 Sakuya idle, 4..10 Sakuya turn, 11..14 Remilia idle, 15..19 Remilia turn
+      if (this.moveDir === 0) {
+        spriteId = this.isFocused ? 11 + baseCycle : baseCycle;
+      } else {
+        spriteId = this.isFocused ? 15 + (Math.floor(this.animFrame / 5) % 4) : 6 + (Math.floor(this.animFrame / 5) % 4);
+        flipX = this.moveDir > 0;
+      }
     } else {
-      // player02 / player03: 0..3 human idle, 8..11 youkai idle
-      spriteId = this.isFocused ? 8 + baseCycle : baseCycle;
-      if (this.moveDir < 0) spriteId = this.isFocused ? 12 + baseCycle : 4 + baseCycle;
-      if (this.moveDir > 0) {
-        spriteId = this.isFocused ? 12 + baseCycle : 4 + baseCycle;
-        flipX = true;
+      // player03 (Youmu/Yuyuko): 0..3 human idle, 4..7 human turn, 8..11 youkai idle, 12..15 youkai turn
+      if (this.moveDir === 0) {
+        spriteId = this.isFocused ? 8 + baseCycle : baseCycle;
+      } else {
+        spriteId = (this.isFocused ? 12 : 4) + baseCycle;
+        flipX = this.moveDir > 0;
       }
     }
 

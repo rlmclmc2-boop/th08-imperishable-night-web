@@ -5,7 +5,9 @@
     "id": 0,
     "type": 0,
     "face": 10000000,
-    "name": "萤符「地上的流星」"
+    "name": "萤符「地上的流星」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1",
@@ -13,7 +15,9 @@
     "id": 0,
     "type": 1,
     "face": 10000000,
-    "name": "萤符「地上的彗星」"
+    "name": "萤符「地上的彗星」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1",
@@ -21,7 +25,9 @@
     "id": 0,
     "type": 2,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata1",
@@ -29,7 +35,9 @@
     "id": 0,
     "type": 3,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata1",
@@ -37,7 +45,9 @@
     "id": 0,
     "type": 4,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1",
@@ -45,7 +55,9 @@
     "id": 0,
     "type": 5,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1",
@@ -53,7 +65,9 @@
     "id": 0,
     "type": 6,
     "face": 10000000,
-    "name": "蠢符「小虫」"
+    "name": "蠢符「小虫」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata1",
@@ -61,7 +75,9 @@
     "id": 0,
     "type": 7,
     "face": 10000000,
-    "name": "蠢符「小虫风暴」"
+    "name": "蠢符「小虫风暴」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata1",
@@ -69,7 +85,9 @@
     "id": 0,
     "type": 8,
     "face": 10000000,
-    "name": "蠢符「夜虫风暴」"
+    "name": "蠢符「夜虫风暴」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1",
@@ -77,7 +95,9 @@
     "id": 0,
     "type": 9,
     "face": 10000000,
-    "name": "蠢符「夜虫龙卷」"
+    "name": "蠢符「夜虫龙卷」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1",
@@ -85,7 +105,9 @@
     "id": 0,
     "type": 10,
     "face": 10000000,
-    "name": "隐虫「永夜蛰居」"
+    "name": "隐虫「永夜蛰居」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata1",
@@ -93,7 +115,9 @@
     "id": 0,
     "type": 11,
     "face": 10000000,
-    "name": "隐虫「永夜蛰居」"
+    "name": "隐虫「永夜蛰居」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1",
@@ -101,7 +125,9 @@
     "id": 0,
     "type": 12,
     "face": 10000000,
-    "name": "隐虫「永夜蛰居」"
+    "name": "隐虫「永夜蛰居」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1sp",
@@ -109,7 +135,9 @@
     "id": 0,
     "type": 0,
     "face": 10000000,
-    "name": "萤符「地上的流星」"
+    "name": "萤符「地上的流星」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1sp",
@@ -117,7 +145,9 @@
     "id": 0,
     "type": 1,
     "face": 10000000,
-    "name": "萤符「地上的彗星」"
+    "name": "萤符「地上的彗星」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1sp",
@@ -125,7 +155,9 @@
     "id": 0,
     "type": 2,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata1sp",
@@ -133,7 +165,9 @@
     "id": 0,
     "type": 3,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata1sp",
@@ -141,7 +175,9 @@
     "id": 0,
     "type": 4,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1sp",
@@ -149,7 +185,9 @@
     "id": 0,
     "type": 5,
     "face": 10000000,
-    "name": "灯符「萤火虫现象」"
+    "name": "灯符「萤火虫现象」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1sp",
@@ -157,7 +195,9 @@
     "id": 0,
     "type": 6,
     "face": 10000000,
-    "name": "蠢符「小虫」"
+    "name": "蠢符「小虫」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata1sp",
@@ -165,7 +205,9 @@
     "id": 0,
     "type": 7,
     "face": 10000000,
-    "name": "蠢符「小虫风暴」"
+    "name": "蠢符「小虫风暴」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata1sp",
@@ -173,7 +215,9 @@
     "id": 0,
     "type": 8,
     "face": 10000000,
-    "name": "蠢符「夜虫风暴」"
+    "name": "蠢符「夜虫风暴」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1sp",
@@ -181,7 +225,9 @@
     "id": 0,
     "type": 9,
     "face": 10000000,
-    "name": "蠢符「夜虫龙卷」"
+    "name": "蠢符「夜虫龙卷」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1sp",
@@ -189,7 +235,9 @@
     "id": 0,
     "type": 10,
     "face": 10000000,
-    "name": "隐虫「永夜蛰居」"
+    "name": "隐虫「永夜蛰居」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata1sp",
@@ -197,7 +245,9 @@
     "id": 0,
     "type": 11,
     "face": 10000000,
-    "name": "隐虫「永夜蛰居」"
+    "name": "隐虫「永夜蛰居」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata1sp",
@@ -205,7 +255,9 @@
     "id": 0,
     "type": 12,
     "face": 10000000,
-    "name": "隐虫「永夜蛰居」"
+    "name": "隐虫「永夜蛰居」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata1sp",
@@ -213,7 +265,9 @@
     "id": 0,
     "type": 205,
     "face": 99999990,
-    "name": "「反季节的蝶岚」"
+    "name": "「反季节的蝶岚」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata2",
@@ -221,7 +275,9 @@
     "id": 0,
     "type": 13,
     "face": 15000000,
-    "name": "声符「枭之夜鸣声」"
+    "name": "声符「枭之夜鸣声」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2",
@@ -229,7 +285,9 @@
     "id": 0,
     "type": 14,
     "face": 15000000,
-    "name": "声符「枭之夜鸣声」"
+    "name": "声符「枭之夜鸣声」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2",
@@ -237,7 +295,9 @@
     "id": 0,
     "type": 15,
     "face": 15000000,
-    "name": "声符「木菟咆哮」"
+    "name": "声符「木菟咆哮」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2",
@@ -245,7 +305,9 @@
     "id": 0,
     "type": 16,
     "face": 15000000,
-    "name": "声符「木菟咆哮」"
+    "name": "声符「木菟咆哮」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2",
@@ -253,7 +315,9 @@
     "id": 0,
     "type": 17,
     "face": 15000000,
-    "name": "蛾符「天蛾的蛊道」"
+    "name": "蛾符「天蛾的蛊道」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2",
@@ -261,7 +325,9 @@
     "id": 0,
     "type": 18,
     "face": 15000000,
-    "name": "蛾符「天蛾的蛊道」"
+    "name": "蛾符「天蛾的蛊道」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2",
@@ -269,7 +335,9 @@
     "id": 0,
     "type": 19,
     "face": 15000000,
-    "name": "毒符「毒蛾的鳞粉」"
+    "name": "毒符「毒蛾的鳞粉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2",
@@ -277,7 +345,9 @@
     "id": 0,
     "type": 20,
     "face": 15000000,
-    "name": "猛毒「毒蛾的暗黑演舞」"
+    "name": "猛毒「毒蛾的暗黑演舞」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2",
@@ -285,7 +355,9 @@
     "id": 0,
     "type": 19,
     "face": 15000000,
-    "name": "毒符「毒蛾的鳞粉」"
+    "name": "毒符「毒蛾的鳞粉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2",
@@ -293,7 +365,9 @@
     "id": 0,
     "type": 20,
     "face": 15000000,
-    "name": "猛毒「毒蛾的暗黑演舞」"
+    "name": "猛毒「毒蛾的暗黑演舞」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2",
@@ -301,7 +375,9 @@
     "id": 0,
     "type": 21,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2",
@@ -309,7 +385,9 @@
     "id": 0,
     "type": 22,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2",
@@ -317,7 +395,9 @@
     "id": 0,
     "type": 23,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2",
@@ -325,7 +405,9 @@
     "id": 0,
     "type": 24,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2",
@@ -333,7 +415,9 @@
     "id": 0,
     "type": 25,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2",
@@ -341,7 +425,9 @@
     "id": 0,
     "type": 26,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2",
@@ -349,7 +435,9 @@
     "id": 0,
     "type": 27,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2",
@@ -357,7 +445,9 @@
     "id": 0,
     "type": 28,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2",
@@ -365,7 +455,9 @@
     "id": 0,
     "type": 29,
     "face": 15000000,
-    "name": "夜雀「午夜的合唱指挥」"
+    "name": "夜雀「午夜的合唱指挥」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2",
@@ -373,7 +465,9 @@
     "id": 0,
     "type": 30,
     "face": 15000000,
-    "name": "夜雀「午夜的合唱指挥」"
+    "name": "夜雀「午夜的合唱指挥」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2",
@@ -381,7 +475,9 @@
     "id": 0,
     "type": 31,
     "face": 15000000,
-    "name": "夜雀「午夜的合唱指挥」"
+    "name": "夜雀「午夜的合唱指挥」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2sp",
@@ -389,7 +485,9 @@
     "id": 0,
     "type": 13,
     "face": 15000000,
-    "name": "声符「枭之夜鸣声」"
+    "name": "声符「枭之夜鸣声」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2sp",
@@ -397,7 +495,9 @@
     "id": 0,
     "type": 14,
     "face": 15000000,
-    "name": "声符「枭之夜鸣声」"
+    "name": "声符「枭之夜鸣声」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2sp",
@@ -405,7 +505,9 @@
     "id": 0,
     "type": 15,
     "face": 15000000,
-    "name": "声符「木菟咆哮」"
+    "name": "声符「木菟咆哮」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2sp",
@@ -413,7 +515,9 @@
     "id": 0,
     "type": 16,
     "face": 15000000,
-    "name": "声符「木菟咆哮」"
+    "name": "声符「木菟咆哮」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2sp",
@@ -421,7 +525,9 @@
     "id": 0,
     "type": 17,
     "face": 15000000,
-    "name": "蛾符「天蛾的蛊道」"
+    "name": "蛾符「天蛾的蛊道」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2sp",
@@ -429,7 +535,9 @@
     "id": 0,
     "type": 18,
     "face": 15000000,
-    "name": "蛾符「天蛾的蛊道」"
+    "name": "蛾符「天蛾的蛊道」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2sp",
@@ -437,7 +545,9 @@
     "id": 0,
     "type": 19,
     "face": 15000000,
-    "name": "毒符「毒蛾的鳞粉」"
+    "name": "毒符「毒蛾的鳞粉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2sp",
@@ -445,7 +555,9 @@
     "id": 0,
     "type": 20,
     "face": 15000000,
-    "name": "猛毒「毒蛾的暗黑演舞」"
+    "name": "猛毒「毒蛾的暗黑演舞」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2sp",
@@ -453,7 +565,9 @@
     "id": 0,
     "type": 19,
     "face": 15000000,
-    "name": "毒符「毒蛾的鳞粉」"
+    "name": "毒符「毒蛾的鳞粉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2sp",
@@ -461,7 +575,9 @@
     "id": 0,
     "type": 20,
     "face": 15000000,
-    "name": "猛毒「毒蛾的暗黑演舞」"
+    "name": "猛毒「毒蛾的暗黑演舞」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2sp",
@@ -469,7 +585,9 @@
     "id": 0,
     "type": 21,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2sp",
@@ -477,7 +595,9 @@
     "id": 0,
     "type": 22,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2sp",
@@ -485,7 +605,9 @@
     "id": 0,
     "type": 23,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2sp",
@@ -493,7 +615,9 @@
     "id": 0,
     "type": 24,
     "face": 15000000,
-    "name": "鹰符「灾星俯冲」"
+    "name": "鹰符「灾星俯冲」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2sp",
@@ -501,7 +625,9 @@
     "id": 0,
     "type": 25,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata2sp",
@@ -509,7 +635,9 @@
     "id": 0,
     "type": 26,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2sp",
@@ -517,7 +645,9 @@
     "id": 0,
     "type": 27,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2sp",
@@ -525,7 +655,9 @@
     "id": 0,
     "type": 28,
     "face": 15000000,
-    "name": "夜盲「夜雀之歌」"
+    "name": "夜盲「夜雀之歌」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2sp",
@@ -533,7 +665,9 @@
     "id": 0,
     "type": 29,
     "face": 15000000,
-    "name": "夜雀「午夜的合唱指挥」"
+    "name": "夜雀「午夜的合唱指挥」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata2sp",
@@ -541,7 +675,9 @@
     "id": 0,
     "type": 30,
     "face": 15000000,
-    "name": "夜雀「午夜的合唱指挥」"
+    "name": "夜雀「午夜的合唱指挥」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata2sp",
@@ -549,7 +685,9 @@
     "id": 0,
     "type": 31,
     "face": 15000000,
-    "name": "夜雀「午夜的合唱指挥」"
+    "name": "夜雀「午夜的合唱指挥」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata2sp",
@@ -557,7 +695,9 @@
     "id": 0,
     "type": 206,
     "face": 99999990,
-    "name": "「失明的夜雀」"
+    "name": "「失明的夜雀」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -565,7 +705,9 @@
     "id": 0,
     "type": 32,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -573,7 +715,9 @@
     "id": 0,
     "type": 33,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3",
@@ -581,7 +725,9 @@
     "id": 0,
     "type": 34,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3",
@@ -589,7 +735,9 @@
     "id": 0,
     "type": 35,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3",
@@ -597,7 +745,9 @@
     "id": 0,
     "type": 36,
     "face": 20000000,
-    "name": "始符「短暂的137」"
+    "name": "始符「短暂的137」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3",
@@ -605,7 +755,9 @@
     "id": 0,
     "type": 37,
     "face": 20000000,
-    "name": "始符「短暂的137」"
+    "name": "始符「短暂的137」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3",
@@ -613,7 +765,9 @@
     "id": 0,
     "type": 38,
     "face": 20000000,
-    "name": "始符「短暂的137」"
+    "name": "始符「短暂的137」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3",
@@ -621,7 +775,9 @@
     "id": 0,
     "type": 39,
     "face": 20000000,
-    "name": "野符「武烈危机」"
+    "name": "野符「武烈危机」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -629,7 +785,9 @@
     "id": 0,
     "type": 40,
     "face": 20000000,
-    "name": "野符「将门危机」"
+    "name": "野符「将门危机」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3",
@@ -637,7 +795,9 @@
     "id": 0,
     "type": 41,
     "face": 20000000,
-    "name": "野符「义满危机」"
+    "name": "野符「义满危机」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3",
@@ -645,7 +805,9 @@
     "id": 0,
     "type": 42,
     "face": 20000000,
-    "name": "野符「GHQ危机」"
+    "name": "野符「GHQ危机」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3",
@@ -653,7 +815,9 @@
     "id": 0,
     "type": 43,
     "face": 20000000,
-    "name": "国符「三种神器 剑」"
+    "name": "国符「三种神器 剑」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -661,7 +825,9 @@
     "id": 0,
     "type": 44,
     "face": 20000000,
-    "name": "国符「三种神器 玉」"
+    "name": "国符「三种神器 玉」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -669,7 +835,9 @@
     "id": 0,
     "type": 45,
     "face": 20000000,
-    "name": "国符「三种神器 镜」"
+    "name": "国符「三种神器 镜」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -677,7 +845,9 @@
     "id": 0,
     "type": 46,
     "face": 20000000,
-    "name": "国体「三种神器 乡」"
+    "name": "国体「三种神器 乡」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -685,7 +855,9 @@
     "id": 0,
     "type": 47,
     "face": 20000000,
-    "name": "终符「幻想天皇」"
+    "name": "终符「幻想天皇」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata3",
@@ -693,7 +865,9 @@
     "id": 0,
     "type": 48,
     "face": 20000000,
-    "name": "终符「幻想天皇」"
+    "name": "终符「幻想天皇」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3",
@@ -701,7 +875,9 @@
     "id": 0,
     "type": 49,
     "face": 20000000,
-    "name": "虚史「幻想乡传说」"
+    "name": "虚史「幻想乡传说」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3",
@@ -709,7 +885,9 @@
     "id": 0,
     "type": 50,
     "face": 20000000,
-    "name": "虚史「幻想乡传说」"
+    "name": "虚史「幻想乡传说」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3",
@@ -717,7 +895,9 @@
     "id": 0,
     "type": 51,
     "face": 20000000,
-    "name": "未来「高天原」"
+    "name": "未来「高天原」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3",
@@ -725,7 +905,9 @@
     "id": 0,
     "type": 52,
     "face": 20000000,
-    "name": "未来「高天原」"
+    "name": "未来「高天原」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3",
@@ -733,7 +915,9 @@
     "id": 0,
     "type": 53,
     "face": 20000000,
-    "name": "未来「高天原」"
+    "name": "未来「高天原」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3sp",
@@ -741,7 +925,9 @@
     "id": 0,
     "type": 32,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata3sp",
@@ -749,7 +935,9 @@
     "id": 0,
     "type": 33,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3sp",
@@ -757,7 +945,9 @@
     "id": 0,
     "type": 34,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3sp",
@@ -765,7 +955,9 @@
     "id": 0,
     "type": 35,
     "face": 20000000,
-    "name": "产灵「最初的金字塔」"
+    "name": "产灵「最初的金字塔」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3sp",
@@ -773,7 +965,9 @@
     "id": 0,
     "type": 36,
     "face": 20000000,
-    "name": "始符「短暂的137」"
+    "name": "始符「短暂的137」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3sp",
@@ -781,7 +975,9 @@
     "id": 0,
     "type": 37,
     "face": 20000000,
-    "name": "始符「短暂的137」"
+    "name": "始符「短暂的137」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3sp",
@@ -789,7 +985,9 @@
     "id": 0,
     "type": 38,
     "face": 20000000,
-    "name": "始符「短暂的137」"
+    "name": "始符「短暂的137」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3sp",
@@ -797,7 +995,9 @@
     "id": 0,
     "type": 39,
     "face": 20000000,
-    "name": "野符「武烈危机」"
+    "name": "野符「武烈危机」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata3sp",
@@ -805,7 +1005,9 @@
     "id": 0,
     "type": 40,
     "face": 20000000,
-    "name": "野符「将门危机」"
+    "name": "野符「将门危机」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3sp",
@@ -813,7 +1015,9 @@
     "id": 0,
     "type": 41,
     "face": 20000000,
-    "name": "野符「义满危机」"
+    "name": "野符「义满危机」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3sp",
@@ -821,7 +1025,9 @@
     "id": 0,
     "type": 42,
     "face": 20000000,
-    "name": "野符「GHQ危机」"
+    "name": "野符「GHQ危机」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3sp",
@@ -829,7 +1035,9 @@
     "id": 0,
     "type": 43,
     "face": 20000000,
-    "name": "国符「三种神器 剑」"
+    "name": "国符「三种神器 剑」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3sp",
@@ -837,7 +1045,9 @@
     "id": 0,
     "type": 44,
     "face": 20000000,
-    "name": "国符「三种神器 玉」"
+    "name": "国符「三种神器 玉」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3sp",
@@ -845,7 +1055,9 @@
     "id": 0,
     "type": 45,
     "face": 20000000,
-    "name": "国符「三种神器 镜」"
+    "name": "国符「三种神器 镜」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3sp",
@@ -853,7 +1065,9 @@
     "id": 0,
     "type": 46,
     "face": 20000000,
-    "name": "国体「三种神器 乡」"
+    "name": "国体「三种神器 乡」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata3sp",
@@ -861,7 +1075,9 @@
     "id": 0,
     "type": 47,
     "face": 20000000,
-    "name": "终符「幻想天皇」"
+    "name": "终符「幻想天皇」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata3sp",
@@ -869,7 +1085,9 @@
     "id": 0,
     "type": 48,
     "face": 20000000,
-    "name": "终符「幻想天皇」"
+    "name": "终符「幻想天皇」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3sp",
@@ -877,7 +1095,9 @@
     "id": 0,
     "type": 49,
     "face": 20000000,
-    "name": "虚史「幻想乡传说」"
+    "name": "虚史「幻想乡传说」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3sp",
@@ -885,7 +1105,9 @@
     "id": 0,
     "type": 50,
     "face": 20000000,
-    "name": "虚史「幻想乡传说」"
+    "name": "虚史「幻想乡传说」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3sp",
@@ -893,7 +1115,9 @@
     "id": 0,
     "type": 51,
     "face": 20000000,
-    "name": "未来「高天原」"
+    "name": "未来「高天原」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata3sp",
@@ -901,7 +1125,9 @@
     "id": 0,
     "type": 52,
     "face": 20000000,
-    "name": "未来「高天原」"
+    "name": "未来「高天原」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata3sp",
@@ -909,7 +1135,9 @@
     "id": 0,
     "type": 53,
     "face": 20000000,
-    "name": "未来「高天原」"
+    "name": "未来「高天原」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata3sp",
@@ -917,7 +1145,9 @@
     "id": 0,
     "type": 207,
     "face": 99999990,
-    "name": "「日出之国的天子」"
+    "name": "「日出之国的天子」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata4a",
@@ -925,7 +1155,9 @@
     "id": 0,
     "type": 54,
     "face": 22000000,
-    "name": "梦符「二重结界」"
+    "name": "梦符「二重结界」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4a",
@@ -933,7 +1165,9 @@
     "id": 0,
     "type": 55,
     "face": 22000000,
-    "name": "梦符「二重结界」"
+    "name": "梦符「二重结界」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4a",
@@ -941,7 +1175,9 @@
     "id": 0,
     "type": 56,
     "face": 22000000,
-    "name": "梦境「二重大结界」"
+    "name": "梦境「二重大结界」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4a",
@@ -949,7 +1185,9 @@
     "id": 0,
     "type": 57,
     "face": 22000000,
-    "name": "梦境「二重大结界」"
+    "name": "梦境「二重大结界」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4a",
@@ -957,7 +1195,9 @@
     "id": 0,
     "type": 58,
     "face": 22000000,
-    "name": "灵符「梦想封印 散」"
+    "name": "灵符「梦想封印 散」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4a",
@@ -965,7 +1205,9 @@
     "id": 0,
     "type": 59,
     "face": 22000000,
-    "name": "灵符「梦想封印 散」"
+    "name": "灵符「梦想封印 散」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4a",
@@ -973,7 +1215,9 @@
     "id": 0,
     "type": 60,
     "face": 22000000,
-    "name": "散灵「梦想封印 寂」"
+    "name": "散灵「梦想封印 寂」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4a",
@@ -981,7 +1225,9 @@
     "id": 0,
     "type": 61,
     "face": 22000000,
-    "name": "散灵「梦想封印 寂」"
+    "name": "散灵「梦想封印 寂」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4a",
@@ -989,7 +1235,9 @@
     "id": 0,
     "type": 62,
     "face": 22000000,
-    "name": "梦符「封魔阵」"
+    "name": "梦符「封魔阵」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4a",
@@ -997,7 +1245,9 @@
     "id": 0,
     "type": 63,
     "face": 22000000,
-    "name": "梦符「封魔阵」"
+    "name": "梦符「封魔阵」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4a",
@@ -1005,7 +1255,9 @@
     "id": 0,
     "type": 64,
     "face": 22000000,
-    "name": "神技「八方鬼缚阵」"
+    "name": "神技「八方鬼缚阵」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4a",
@@ -1013,7 +1265,9 @@
     "id": 0,
     "type": 65,
     "face": 22000000,
-    "name": "神技「八方龙杀阵」"
+    "name": "神技「八方龙杀阵」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4a",
@@ -1021,7 +1275,9 @@
     "id": 0,
     "type": 66,
     "face": 22000000,
-    "name": "灵符「梦想封印 集」"
+    "name": "灵符「梦想封印 集」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4a",
@@ -1029,7 +1285,9 @@
     "id": 0,
     "type": 67,
     "face": 22000000,
-    "name": "灵符「梦想封印 集」"
+    "name": "灵符「梦想封印 集」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4a",
@@ -1037,7 +1295,9 @@
     "id": 0,
     "type": 68,
     "face": 22000000,
-    "name": "回灵「梦想封印 侘」"
+    "name": "回灵「梦想封印 侘」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4a",
@@ -1045,7 +1305,9 @@
     "id": 0,
     "type": 69,
     "face": 22000000,
-    "name": "回灵「梦想封印 侘」"
+    "name": "回灵「梦想封印 侘」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4a",
@@ -1053,7 +1315,9 @@
     "id": 0,
     "type": 70,
     "face": 25000000,
-    "name": "境界「二重弹幕结界」"
+    "name": "境界「二重弹幕结界」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4a",
@@ -1061,7 +1325,9 @@
     "id": 0,
     "type": 71,
     "face": 25000000,
-    "name": "境界「二重弹幕结界」"
+    "name": "境界「二重弹幕结界」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4a",
@@ -1069,7 +1335,9 @@
     "id": 0,
     "type": 72,
     "face": 25000000,
-    "name": "大结界「博丽弹幕结界」"
+    "name": "大结界「博丽弹幕结界」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4a",
@@ -1077,7 +1345,9 @@
     "id": 0,
     "type": 73,
     "face": 25000000,
-    "name": "大结界「博丽弹幕结界」"
+    "name": "大结界「博丽弹幕结界」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4a",
@@ -1085,7 +1355,9 @@
     "id": 0,
     "type": 74,
     "face": 25000000,
-    "name": "神灵「梦想封印 瞬」"
+    "name": "神灵「梦想封印 瞬」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4a",
@@ -1093,7 +1365,9 @@
     "id": 0,
     "type": 75,
     "face": 25000000,
-    "name": "神灵「梦想封印 瞬」"
+    "name": "神灵「梦想封印 瞬」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4a",
@@ -1101,7 +1375,9 @@
     "id": 0,
     "type": 76,
     "face": 25000000,
-    "name": "神灵「梦想封印 瞬」"
+    "name": "神灵「梦想封印 瞬」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4asp",
@@ -1109,7 +1385,9 @@
     "id": 0,
     "type": 54,
     "face": 22000000,
-    "name": "梦符「二重结界」"
+    "name": "梦符「二重结界」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4asp",
@@ -1117,7 +1395,9 @@
     "id": 0,
     "type": 55,
     "face": 22000000,
-    "name": "梦符「二重结界」"
+    "name": "梦符「二重结界」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4asp",
@@ -1125,7 +1405,9 @@
     "id": 0,
     "type": 56,
     "face": 22000000,
-    "name": "梦境「二重大结界」"
+    "name": "梦境「二重大结界」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4asp",
@@ -1133,7 +1415,9 @@
     "id": 0,
     "type": 57,
     "face": 22000000,
-    "name": "梦境「二重大结界」"
+    "name": "梦境「二重大结界」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4asp",
@@ -1141,7 +1425,9 @@
     "id": 0,
     "type": 58,
     "face": 22000000,
-    "name": "灵符「梦想封印 散」"
+    "name": "灵符「梦想封印 散」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4asp",
@@ -1149,7 +1435,9 @@
     "id": 0,
     "type": 59,
     "face": 22000000,
-    "name": "灵符「梦想封印 散」"
+    "name": "灵符「梦想封印 散」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4asp",
@@ -1157,7 +1445,9 @@
     "id": 0,
     "type": 60,
     "face": 22000000,
-    "name": "散灵「梦想封印 寂」"
+    "name": "散灵「梦想封印 寂」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4asp",
@@ -1165,7 +1455,9 @@
     "id": 0,
     "type": 61,
     "face": 22000000,
-    "name": "散灵「梦想封印 寂」"
+    "name": "散灵「梦想封印 寂」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4asp",
@@ -1173,7 +1465,9 @@
     "id": 0,
     "type": 62,
     "face": 22000000,
-    "name": "梦符「封魔阵」"
+    "name": "梦符「封魔阵」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4asp",
@@ -1181,7 +1475,9 @@
     "id": 0,
     "type": 63,
     "face": 22000000,
-    "name": "梦符「封魔阵」"
+    "name": "梦符「封魔阵」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4asp",
@@ -1189,7 +1485,9 @@
     "id": 0,
     "type": 64,
     "face": 22000000,
-    "name": "神技「八方鬼缚阵」"
+    "name": "神技「八方鬼缚阵」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4asp",
@@ -1197,7 +1495,9 @@
     "id": 0,
     "type": 65,
     "face": 22000000,
-    "name": "神技「八方龙杀阵」"
+    "name": "神技「八方龙杀阵」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4asp",
@@ -1205,7 +1505,9 @@
     "id": 0,
     "type": 66,
     "face": 22000000,
-    "name": "灵符「梦想封印 集」"
+    "name": "灵符「梦想封印 集」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4asp",
@@ -1213,7 +1515,9 @@
     "id": 0,
     "type": 67,
     "face": 22000000,
-    "name": "灵符「梦想封印 集」"
+    "name": "灵符「梦想封印 集」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4asp",
@@ -1221,7 +1525,9 @@
     "id": 0,
     "type": 68,
     "face": 22000000,
-    "name": "回灵「梦想封印 侘」"
+    "name": "回灵「梦想封印 侘」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4asp",
@@ -1229,7 +1535,9 @@
     "id": 0,
     "type": 69,
     "face": 22000000,
-    "name": "回灵「梦想封印 侘」"
+    "name": "回灵「梦想封印 侘」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4asp",
@@ -1237,7 +1545,9 @@
     "id": 0,
     "type": 70,
     "face": 25000000,
-    "name": "境界「二重弹幕结界」"
+    "name": "境界「二重弹幕结界」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4asp",
@@ -1245,7 +1555,9 @@
     "id": 0,
     "type": 71,
     "face": 25000000,
-    "name": "境界「二重弹幕结界」"
+    "name": "境界「二重弹幕结界」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4asp",
@@ -1253,7 +1565,9 @@
     "id": 0,
     "type": 72,
     "face": 25000000,
-    "name": "大结界「博丽弹幕结界」"
+    "name": "大结界「博丽弹幕结界」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4asp",
@@ -1261,7 +1575,9 @@
     "id": 0,
     "type": 73,
     "face": 25000000,
-    "name": "大结界「博丽弹幕结界」"
+    "name": "大结界「博丽弹幕结界」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4asp",
@@ -1269,7 +1585,9 @@
     "id": 0,
     "type": 74,
     "face": 25000000,
-    "name": "神灵「梦想封印 瞬」"
+    "name": "神灵「梦想封印 瞬」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4asp",
@@ -1277,7 +1595,9 @@
     "id": 0,
     "type": 75,
     "face": 25000000,
-    "name": "神灵「梦想封印 瞬」"
+    "name": "神灵「梦想封印 瞬」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4asp",
@@ -1285,7 +1605,9 @@
     "id": 0,
     "type": 76,
     "face": 25000000,
-    "name": "神灵「梦想封印 瞬」"
+    "name": "神灵「梦想封印 瞬」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4asp",
@@ -1293,7 +1615,9 @@
     "id": 0,
     "type": 214,
     "face": 60000000,
-    "name": "「梦想天生」"
+    "name": "「梦想天生」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata4b",
@@ -1301,7 +1625,9 @@
     "id": 0,
     "type": 77,
     "face": 22000000,
-    "name": "魔符「银河」"
+    "name": "魔符「银河」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4b",
@@ -1309,7 +1635,9 @@
     "id": 0,
     "type": 78,
     "face": 22000000,
-    "name": "魔符「银河」"
+    "name": "魔符「银河」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4b",
@@ -1317,7 +1645,9 @@
     "id": 0,
     "type": 79,
     "face": 22000000,
-    "name": "魔空「小行星带」"
+    "name": "魔空「小行星带」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4b",
@@ -1325,7 +1655,9 @@
     "id": 0,
     "type": 80,
     "face": 22000000,
-    "name": "魔空「小行星带」"
+    "name": "魔空「小行星带」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4b",
@@ -1333,7 +1665,9 @@
     "id": 0,
     "type": 81,
     "face": 22000000,
-    "name": "魔符「星尘幻想」"
+    "name": "魔符「星尘幻想」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4b",
@@ -1341,7 +1675,9 @@
     "id": 0,
     "type": 82,
     "face": 22000000,
-    "name": "魔符「星尘幻想」"
+    "name": "魔符「星尘幻想」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4b",
@@ -1349,7 +1685,9 @@
     "id": 0,
     "type": 83,
     "face": 22000000,
-    "name": "黑魔「黑洞边缘」"
+    "name": "黑魔「黑洞边缘」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4b",
@@ -1357,7 +1695,9 @@
     "id": 0,
     "type": 84,
     "face": 22000000,
-    "name": "黑魔「黑洞边缘」"
+    "name": "黑魔「黑洞边缘」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4b",
@@ -1365,7 +1705,9 @@
     "id": 0,
     "type": 85,
     "face": 22000000,
-    "name": "恋符「非定向光线」"
+    "name": "恋符「非定向光线」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4b",
@@ -1373,7 +1715,9 @@
     "id": 0,
     "type": 86,
     "face": 22000000,
-    "name": "恋符「非定向光线」"
+    "name": "恋符「非定向光线」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4b",
@@ -1381,7 +1725,9 @@
     "id": 0,
     "type": 87,
     "face": 22000000,
-    "name": "恋风「星光台风」"
+    "name": "恋风「星光台风」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4b",
@@ -1389,7 +1735,9 @@
     "id": 0,
     "type": 88,
     "face": 22000000,
-    "name": "恋风「星光台风」"
+    "name": "恋风「星光台风」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4b",
@@ -1397,7 +1745,9 @@
     "id": 0,
     "type": 89,
     "face": 22000000,
-    "name": "恋符「极限火花」"
+    "name": "恋符「极限火花」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4b",
@@ -1405,7 +1755,9 @@
     "id": 0,
     "type": 90,
     "face": 22000000,
-    "name": "恋符「极限火花」"
+    "name": "恋符「极限火花」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4b",
@@ -1413,7 +1765,9 @@
     "id": 0,
     "type": 91,
     "face": 22000000,
-    "name": "恋心「双重火花」"
+    "name": "恋心「双重火花」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4b",
@@ -1421,7 +1775,9 @@
     "id": 0,
     "type": 92,
     "face": 22000000,
-    "name": "恋心「双重火花」"
+    "name": "恋心「双重火花」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4b",
@@ -1429,7 +1785,9 @@
     "id": 0,
     "type": 93,
     "face": 25000000,
-    "name": "光符「地球光」"
+    "name": "光符「地球光」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4b",
@@ -1437,7 +1795,9 @@
     "id": 0,
     "type": 94,
     "face": 25000000,
-    "name": "光符「地球光」"
+    "name": "光符「地球光」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4b",
@@ -1445,7 +1805,9 @@
     "id": 0,
     "type": 95,
     "face": 25000000,
-    "name": "光击「射月」"
+    "name": "光击「射月」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4b",
@@ -1453,7 +1815,9 @@
     "id": 0,
     "type": 96,
     "face": 25000000,
-    "name": "光击「射月」"
+    "name": "光击「射月」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4b",
@@ -1461,7 +1825,9 @@
     "id": 0,
     "type": 97,
     "face": 25000000,
-    "name": "魔炮「终极火花」"
+    "name": "魔炮「终极火花」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4b",
@@ -1469,7 +1835,9 @@
     "id": 0,
     "type": 98,
     "face": 25000000,
-    "name": "魔炮「终极火花」"
+    "name": "魔炮「终极火花」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4b",
@@ -1477,7 +1845,9 @@
     "id": 0,
     "type": 99,
     "face": 25000000,
-    "name": "魔炮「终极极限火花」"
+    "name": "魔炮「终极极限火花」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4bsp",
@@ -1485,7 +1855,9 @@
     "id": 0,
     "type": 77,
     "face": 22000000,
-    "name": "魔符「银河」"
+    "name": "魔符「银河」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4bsp",
@@ -1493,7 +1865,9 @@
     "id": 0,
     "type": 78,
     "face": 22000000,
-    "name": "魔符「银河」"
+    "name": "魔符「银河」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4bsp",
@@ -1501,7 +1875,9 @@
     "id": 0,
     "type": 79,
     "face": 22000000,
-    "name": "魔空「小行星带」"
+    "name": "魔空「小行星带」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4bsp",
@@ -1509,7 +1885,9 @@
     "id": 0,
     "type": 80,
     "face": 22000000,
-    "name": "魔空「小行星带」"
+    "name": "魔空「小行星带」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4bsp",
@@ -1517,7 +1895,9 @@
     "id": 0,
     "type": 81,
     "face": 22000000,
-    "name": "魔符「星尘幻想」"
+    "name": "魔符「星尘幻想」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4bsp",
@@ -1525,7 +1905,9 @@
     "id": 0,
     "type": 82,
     "face": 22000000,
-    "name": "魔符「星尘幻想」"
+    "name": "魔符「星尘幻想」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4bsp",
@@ -1533,7 +1915,9 @@
     "id": 0,
     "type": 83,
     "face": 22000000,
-    "name": "黑魔「黑洞边缘」"
+    "name": "黑魔「黑洞边缘」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4bsp",
@@ -1541,7 +1925,9 @@
     "id": 0,
     "type": 84,
     "face": 22000000,
-    "name": "黑魔「黑洞边缘」"
+    "name": "黑魔「黑洞边缘」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4bsp",
@@ -1549,7 +1935,9 @@
     "id": 0,
     "type": 85,
     "face": 22000000,
-    "name": "恋符「非定向光线」"
+    "name": "恋符「非定向光线」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4bsp",
@@ -1557,7 +1945,9 @@
     "id": 0,
     "type": 86,
     "face": 22000000,
-    "name": "恋符「非定向光线」"
+    "name": "恋符「非定向光线」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4bsp",
@@ -1565,7 +1955,9 @@
     "id": 0,
     "type": 87,
     "face": 22000000,
-    "name": "恋风「星光台风」"
+    "name": "恋风「星光台风」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4bsp",
@@ -1573,7 +1965,9 @@
     "id": 0,
     "type": 88,
     "face": 22000000,
-    "name": "恋风「星光台风」"
+    "name": "恋风「星光台风」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4bsp",
@@ -1581,7 +1975,9 @@
     "id": 0,
     "type": 89,
     "face": 22000000,
-    "name": "恋符「极限火花」"
+    "name": "恋符「极限火花」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4bsp",
@@ -1589,7 +1985,9 @@
     "id": 0,
     "type": 90,
     "face": 22000000,
-    "name": "恋符「极限火花」"
+    "name": "恋符「极限火花」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4bsp",
@@ -1597,7 +1995,9 @@
     "id": 0,
     "type": 91,
     "face": 22000000,
-    "name": "恋心「双重火花」"
+    "name": "恋心「双重火花」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4bsp",
@@ -1605,7 +2005,9 @@
     "id": 0,
     "type": 92,
     "face": 22000000,
-    "name": "恋心「双重火花」"
+    "name": "恋心「双重火花」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4bsp",
@@ -1613,7 +2015,9 @@
     "id": 0,
     "type": 93,
     "face": 25000000,
-    "name": "光符「地球光」"
+    "name": "光符「地球光」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata4bsp",
@@ -1621,7 +2025,9 @@
     "id": 0,
     "type": 94,
     "face": 25000000,
-    "name": "光符「地球光」"
+    "name": "光符「地球光」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4bsp",
@@ -1629,7 +2035,9 @@
     "id": 0,
     "type": 95,
     "face": 25000000,
-    "name": "光击「射月」"
+    "name": "光击「射月」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4bsp",
@@ -1637,7 +2045,9 @@
     "id": 0,
     "type": 96,
     "face": 25000000,
-    "name": "光击「射月」"
+    "name": "光击「射月」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4bsp",
@@ -1645,7 +2055,9 @@
     "id": 0,
     "type": 97,
     "face": 25000000,
-    "name": "魔炮「终极火花」"
+    "name": "魔炮「终极火花」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata4bsp",
@@ -1653,7 +2065,9 @@
     "id": 0,
     "type": 98,
     "face": 25000000,
-    "name": "魔炮「终极火花」"
+    "name": "魔炮「终极火花」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata4bsp",
@@ -1661,7 +2075,9 @@
     "id": 0,
     "type": 99,
     "face": 25000000,
-    "name": "魔炮「终极极限火花」"
+    "name": "魔炮「终极极限火花」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata4bsp",
@@ -1669,7 +2085,9 @@
     "id": 0,
     "type": 215,
     "face": 60000000,
-    "name": "「彗星」"
+    "name": "「彗星」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata5",
@@ -1677,7 +2095,9 @@
     "id": 0,
     "type": 100,
     "face": 26000000,
-    "name": "波符「赤眼催眠（心灵动摇）」"
+    "name": "波符「赤眼催眠（心灵动摇）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5",
@@ -1685,7 +2105,9 @@
     "id": 0,
     "type": 101,
     "face": 26000000,
-    "name": "波符「赤眼催眠（心灵动摇）」"
+    "name": "波符「赤眼催眠（心灵动摇）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5",
@@ -1693,7 +2115,9 @@
     "id": 0,
     "type": 102,
     "face": 26000000,
-    "name": "幻波「赤眼催眠（心灵震荡）」"
+    "name": "幻波「赤眼催眠（心灵震荡）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5",
@@ -1701,7 +2125,9 @@
     "id": 0,
     "type": 103,
     "face": 26000000,
-    "name": "幻波「赤眼催眠（心灵震荡）」"
+    "name": "幻波「赤眼催眠（心灵震荡）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5",
@@ -1709,7 +2135,9 @@
     "id": 0,
     "type": 108,
     "face": 26000000,
-    "name": "懒符「生神停止（怠惰之波）」"
+    "name": "懒符「生神停止（怠惰之波）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5",
@@ -1717,7 +2145,9 @@
     "id": 0,
     "type": 109,
     "face": 26000000,
-    "name": "懒符「生神停止（怠惰之波）」"
+    "name": "懒符「生神停止（怠惰之波）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5",
@@ -1725,7 +2155,9 @@
     "id": 0,
     "type": 110,
     "face": 26000000,
-    "name": "懒惰「生神停止（心灵静止）」"
+    "name": "懒惰「生神停止（心灵静止）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5",
@@ -1733,7 +2165,9 @@
     "id": 0,
     "type": 111,
     "face": 26000000,
-    "name": "懒惰「生神停止（心灵静止）」"
+    "name": "懒惰「生神停止（心灵静止）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5",
@@ -1741,7 +2175,9 @@
     "id": 0,
     "type": 104,
     "face": 26000000,
-    "name": "狂符「幻视调律（幻象调谐）」"
+    "name": "狂符「幻视调律（幻象调谐）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5",
@@ -1749,7 +2185,9 @@
     "id": 0,
     "type": 105,
     "face": 26000000,
-    "name": "狂符「幻视调律（幻象调谐）」"
+    "name": "狂符「幻视调律（幻象调谐）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5",
@@ -1757,7 +2195,9 @@
     "id": 0,
     "type": 106,
     "face": 26000000,
-    "name": "狂视「狂视调律（幻象追寻者）」"
+    "name": "狂视「狂视调律（幻象追寻者）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5",
@@ -1765,7 +2205,9 @@
     "id": 0,
     "type": 107,
     "face": 26000000,
-    "name": "狂视「狂视调律（幻象追寻者）」"
+    "name": "狂视「狂视调律（幻象追寻者）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5",
@@ -1773,7 +2215,9 @@
     "id": 0,
     "type": 112,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5",
@@ -1781,7 +2225,9 @@
     "id": 0,
     "type": 113,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5",
@@ -1789,7 +2235,9 @@
     "id": 0,
     "type": 114,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5",
@@ -1797,7 +2245,9 @@
     "id": 0,
     "type": 115,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5",
@@ -1805,7 +2255,9 @@
     "id": 0,
     "type": 116,
     "face": 30000000,
-    "name": "月眼「月兔远隔催眠术（远程催眠）」"
+    "name": "月眼「月兔远隔催眠术（远程催眠）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5",
@@ -1813,7 +2265,9 @@
     "id": 0,
     "type": 117,
     "face": 30000000,
-    "name": "月眼「月兔远隔催眠术（远程催眠）」"
+    "name": "月眼「月兔远隔催眠术（远程催眠）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5",
@@ -1821,7 +2275,9 @@
     "id": 0,
     "type": 118,
     "face": 30000000,
-    "name": "月眼「月兔远隔催眠术（远程催眠）」"
+    "name": "月眼「月兔远隔催眠术（远程催眠）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5sp",
@@ -1829,7 +2285,9 @@
     "id": 0,
     "type": 100,
     "face": 26000000,
-    "name": "波符「赤眼催眠（心灵动摇）」"
+    "name": "波符「赤眼催眠（心灵动摇）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5sp",
@@ -1837,7 +2295,9 @@
     "id": 0,
     "type": 101,
     "face": 26000000,
-    "name": "波符「赤眼催眠（心灵动摇）」"
+    "name": "波符「赤眼催眠（心灵动摇）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5sp",
@@ -1845,7 +2305,9 @@
     "id": 0,
     "type": 102,
     "face": 26000000,
-    "name": "幻波「赤眼催眠（心灵震荡）」"
+    "name": "幻波「赤眼催眠（心灵震荡）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5sp",
@@ -1853,7 +2315,9 @@
     "id": 0,
     "type": 103,
     "face": 26000000,
-    "name": "幻波「赤眼催眠（心灵震荡）」"
+    "name": "幻波「赤眼催眠（心灵震荡）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5sp",
@@ -1861,7 +2325,9 @@
     "id": 0,
     "type": 108,
     "face": 26000000,
-    "name": "懒符「生神停止（怠惰之波）」"
+    "name": "懒符「生神停止（怠惰之波）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5sp",
@@ -1869,7 +2335,9 @@
     "id": 0,
     "type": 109,
     "face": 26000000,
-    "name": "懒符「生神停止（怠惰之波）」"
+    "name": "懒符「生神停止（怠惰之波）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5sp",
@@ -1877,7 +2345,9 @@
     "id": 0,
     "type": 110,
     "face": 26000000,
-    "name": "懒惰「生神停止（心灵静止）」"
+    "name": "懒惰「生神停止（心灵静止）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5sp",
@@ -1885,7 +2355,9 @@
     "id": 0,
     "type": 111,
     "face": 26000000,
-    "name": "懒惰「生神停止（心灵静止）」"
+    "name": "懒惰「生神停止（心灵静止）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5sp",
@@ -1893,7 +2365,9 @@
     "id": 0,
     "type": 104,
     "face": 26000000,
-    "name": "狂符「幻视调律（幻象调谐）」"
+    "name": "狂符「幻视调律（幻象调谐）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5sp",
@@ -1901,7 +2375,9 @@
     "id": 0,
     "type": 105,
     "face": 26000000,
-    "name": "狂符「幻视调律（幻象调谐）」"
+    "name": "狂符「幻视调律（幻象调谐）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5sp",
@@ -1909,7 +2385,9 @@
     "id": 0,
     "type": 106,
     "face": 26000000,
-    "name": "狂视「狂视调律（幻象追寻者）」"
+    "name": "狂视「狂视调律（幻象追寻者）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5sp",
@@ -1917,7 +2395,9 @@
     "id": 0,
     "type": 107,
     "face": 26000000,
-    "name": "狂视「狂视调律（幻象追寻者）」"
+    "name": "狂视「狂视调律（幻象追寻者）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5sp",
@@ -1925,7 +2405,9 @@
     "id": 0,
     "type": 112,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata5sp",
@@ -1933,7 +2415,9 @@
     "id": 0,
     "type": 113,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5sp",
@@ -1941,7 +2425,9 @@
     "id": 0,
     "type": 114,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5sp",
@@ -1949,7 +2435,9 @@
     "id": 0,
     "type": 115,
     "face": 26000000,
-    "name": "散符「真实之月（看不见的满月）」"
+    "name": "散符「真实之月（看不见的满月）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5sp",
@@ -1957,7 +2445,9 @@
     "id": 0,
     "type": 116,
     "face": 30000000,
-    "name": "月眼「月兔远隔催眠术（远程催眠）」"
+    "name": "月眼「月兔远隔催眠术（远程催眠）」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata5sp",
@@ -1965,7 +2455,9 @@
     "id": 0,
     "type": 117,
     "face": 30000000,
-    "name": "月眼「月兔远隔催眠术（远程催眠）」"
+    "name": "月眼「月兔远隔催眠术（远程催眠）」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata5sp",
@@ -1973,7 +2465,9 @@
     "id": 0,
     "type": 118,
     "face": 30000000,
-    "name": "月眼「月兔远隔催眠术（远程催眠）」"
+    "name": "月眼「月兔远隔催眠术（远程催眠）」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata5sp",
@@ -1981,7 +2475,9 @@
     "id": 0,
     "type": 208,
     "face": 99999990,
-    "name": "「幻胧月睨（狂月之赤瞳）」"
+    "name": "「幻胧月睨（狂月之赤瞳）」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata5sp",
@@ -1989,7 +2485,9 @@
     "id": 0,
     "type": 212,
     "face": 99999990,
-    "name": "「古代骗术」"
+    "name": "「古代骗术」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -1997,7 +2495,9 @@
     "id": 0,
     "type": 119,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -2005,7 +2505,9 @@
     "id": 0,
     "type": 120,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6",
@@ -2013,7 +2515,9 @@
     "id": 0,
     "type": 121,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6",
@@ -2021,7 +2525,9 @@
     "id": 0,
     "type": 122,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6",
@@ -2029,7 +2535,9 @@
     "id": 0,
     "type": 123,
     "face": 30000000,
-    "name": "觉神「神代的记忆」"
+    "name": "觉神「神代的记忆」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -2037,7 +2545,9 @@
     "id": 0,
     "type": 124,
     "face": 30000000,
-    "name": "觉神「神代的记忆」"
+    "name": "觉神「神代的记忆」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6",
@@ -2045,7 +2555,9 @@
     "id": 0,
     "type": 125,
     "face": 30000000,
-    "name": "神符「天人的系谱」"
+    "name": "神符「天人的系谱」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6",
@@ -2053,7 +2565,9 @@
     "id": 0,
     "type": 126,
     "face": 30000000,
-    "name": "神符「天人的系谱」"
+    "name": "神符「天人的系谱」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6",
@@ -2061,7 +2575,9 @@
     "id": 0,
     "type": 127,
     "face": 30000000,
-    "name": "苏活「生命游戏」"
+    "name": "苏活「生命游戏」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -2069,7 +2585,9 @@
     "id": 0,
     "type": 128,
     "face": 30000000,
-    "name": "苏活「生命游戏」"
+    "name": "苏活「生命游戏」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6",
@@ -2077,7 +2595,9 @@
     "id": 0,
     "type": 129,
     "face": 30000000,
-    "name": "苏生「复苏游戏」"
+    "name": "苏生「复苏游戏」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6",
@@ -2085,7 +2605,9 @@
     "id": 0,
     "type": 130,
     "face": 30000000,
-    "name": "苏生「复苏游戏」"
+    "name": "苏生「复苏游戏」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6",
@@ -2093,7 +2615,9 @@
     "id": 0,
     "type": 131,
     "face": 30000000,
-    "name": "操神「思兼装置」"
+    "name": "操神「思兼装置」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -2101,7 +2625,9 @@
     "id": 0,
     "type": 132,
     "face": 30000000,
-    "name": "操神「思兼装置」"
+    "name": "操神「思兼装置」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6",
@@ -2109,7 +2635,9 @@
     "id": 0,
     "type": 133,
     "face": 30000000,
-    "name": "神脑「思兼之脑」"
+    "name": "神脑「思兼之脑」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6",
@@ -2117,7 +2645,9 @@
     "id": 0,
     "type": 134,
     "face": 30000000,
-    "name": "神脑「思兼之脑」"
+    "name": "神脑「思兼之脑」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6",
@@ -2125,7 +2655,9 @@
     "id": 0,
     "type": 135,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -2133,7 +2665,9 @@
     "id": 0,
     "type": 136,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6",
@@ -2141,7 +2675,9 @@
     "id": 0,
     "type": 137,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6",
@@ -2149,7 +2685,9 @@
     "id": 0,
     "type": 138,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6",
@@ -2157,7 +2695,9 @@
     "id": 0,
     "type": 139,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -2165,7 +2705,9 @@
     "id": 0,
     "type": 140,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6",
@@ -2173,7 +2715,9 @@
     "id": 0,
     "type": 141,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6",
@@ -2181,7 +2725,9 @@
     "id": 0,
     "type": 142,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6",
@@ -2189,7 +2735,9 @@
     "id": 0,
     "type": 143,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6",
@@ -2197,7 +2745,9 @@
     "id": 0,
     "type": 144,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6",
@@ -2205,7 +2755,9 @@
     "id": 0,
     "type": 145,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6",
@@ -2213,7 +2765,9 @@
     "id": 0,
     "type": 146,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2221,7 +2775,9 @@
     "id": 0,
     "type": 119,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6sp",
@@ -2229,7 +2785,9 @@
     "id": 0,
     "type": 120,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6sp",
@@ -2237,7 +2795,9 @@
     "id": 0,
     "type": 121,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6sp",
@@ -2245,7 +2805,9 @@
     "id": 0,
     "type": 122,
     "face": 30000000,
-    "name": "天丸「壶中的天地」"
+    "name": "天丸「壶中的天地」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2253,7 +2815,9 @@
     "id": 0,
     "type": 123,
     "face": 30000000,
-    "name": "觉神「神代的记忆」"
+    "name": "觉神「神代的记忆」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6sp",
@@ -2261,7 +2825,9 @@
     "id": 0,
     "type": 124,
     "face": 30000000,
-    "name": "觉神「神代的记忆」"
+    "name": "觉神「神代的记忆」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6sp",
@@ -2269,7 +2835,9 @@
     "id": 0,
     "type": 125,
     "face": 30000000,
-    "name": "神符「天人的系谱」"
+    "name": "神符「天人的系谱」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6sp",
@@ -2277,7 +2845,9 @@
     "id": 0,
     "type": 126,
     "face": 30000000,
-    "name": "神符「天人的系谱」"
+    "name": "神符「天人的系谱」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2285,7 +2855,9 @@
     "id": 0,
     "type": 127,
     "face": 30000000,
-    "name": "苏活「生命游戏」"
+    "name": "苏活「生命游戏」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6sp",
@@ -2293,7 +2865,9 @@
     "id": 0,
     "type": 128,
     "face": 30000000,
-    "name": "苏活「生命游戏」"
+    "name": "苏活「生命游戏」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6sp",
@@ -2301,7 +2875,9 @@
     "id": 0,
     "type": 129,
     "face": 30000000,
-    "name": "苏生「复苏游戏」"
+    "name": "苏生「复苏游戏」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6sp",
@@ -2309,7 +2885,9 @@
     "id": 0,
     "type": 130,
     "face": 30000000,
-    "name": "苏生「复苏游戏」"
+    "name": "苏生「复苏游戏」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2317,7 +2895,9 @@
     "id": 0,
     "type": 131,
     "face": 30000000,
-    "name": "操神「思兼装置」"
+    "name": "操神「思兼装置」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6sp",
@@ -2325,7 +2905,9 @@
     "id": 0,
     "type": 132,
     "face": 30000000,
-    "name": "操神「思兼装置」"
+    "name": "操神「思兼装置」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6sp",
@@ -2333,7 +2915,9 @@
     "id": 0,
     "type": 133,
     "face": 30000000,
-    "name": "神脑「思兼之脑」"
+    "name": "神脑「思兼之脑」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6sp",
@@ -2341,7 +2925,9 @@
     "id": 0,
     "type": 134,
     "face": 30000000,
-    "name": "神脑「思兼之脑」"
+    "name": "神脑「思兼之脑」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2349,7 +2935,9 @@
     "id": 0,
     "type": 135,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6sp",
@@ -2357,7 +2945,9 @@
     "id": 0,
     "type": 136,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6sp",
@@ -2365,7 +2955,9 @@
     "id": 0,
     "type": 137,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6sp",
@@ -2373,7 +2965,9 @@
     "id": 0,
     "type": 138,
     "face": 30000000,
-    "name": "天咒「阿波罗13」"
+    "name": "天咒「阿波罗13」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2381,7 +2975,9 @@
     "id": 0,
     "type": 139,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6sp",
@@ -2389,7 +2985,9 @@
     "id": 0,
     "type": 140,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6sp",
@@ -2397,7 +2995,9 @@
     "id": 0,
     "type": 141,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6sp",
@@ -2405,7 +3005,9 @@
     "id": 0,
     "type": 142,
     "face": 30000000,
-    "name": "秘术「天文密葬法」"
+    "name": "秘术「天文密葬法」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2413,7 +3015,9 @@
     "id": 0,
     "type": 143,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata6sp",
@@ -2421,7 +3025,9 @@
     "id": 0,
     "type": 144,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata6sp",
@@ -2429,7 +3035,9 @@
     "id": 0,
     "type": 145,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata6sp",
@@ -2437,7 +3045,9 @@
     "id": 0,
     "type": 146,
     "face": 5000000,
-    "name": "禁药「蓬莱之药」"
+    "name": "禁药「蓬莱之药」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata6sp",
@@ -2445,7 +3055,9 @@
     "id": 0,
     "type": 209,
     "face": 99999990,
-    "name": "「天网蛛网捕蝶之法」"
+    "name": "「天网蛛网捕蝶之法」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2453,7 +3065,9 @@
     "id": 0,
     "type": 147,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2461,7 +3075,9 @@
     "id": 0,
     "type": 148,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2469,7 +3085,9 @@
     "id": 0,
     "type": 149,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2477,7 +3095,9 @@
     "id": 0,
     "type": 150,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2485,7 +3105,9 @@
     "id": 0,
     "type": 151,
     "face": 30000000,
-    "name": "难题「龙颈之玉 -五色的弹丸-」"
+    "name": "难题「龙颈之玉 -五色的弹丸-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2493,7 +3115,9 @@
     "id": 0,
     "type": 152,
     "face": 30000000,
-    "name": "难题「龙颈之玉 -五色的弹丸-」"
+    "name": "难题「龙颈之玉 -五色的弹丸-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2501,7 +3125,9 @@
     "id": 0,
     "type": 153,
     "face": 30000000,
-    "name": "神宝「耀眼的龙玉」"
+    "name": "神宝「耀眼的龙玉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2509,7 +3135,9 @@
     "id": 0,
     "type": 154,
     "face": 30000000,
-    "name": "神宝「耀眼的龙玉」"
+    "name": "神宝「耀眼的龙玉」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2517,7 +3145,9 @@
     "id": 0,
     "type": 155,
     "face": 30000000,
-    "name": "难题「佛御石之钵 -不碎的意志-」"
+    "name": "难题「佛御石之钵 -不碎的意志-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2525,7 +3155,9 @@
     "id": 0,
     "type": 156,
     "face": 30000000,
-    "name": "难题「佛御石之钵 -不碎的意志-」"
+    "name": "难题「佛御石之钵 -不碎的意志-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2533,7 +3165,9 @@
     "id": 0,
     "type": 157,
     "face": 30000000,
-    "name": "神宝「佛陀金刚石」"
+    "name": "神宝「佛陀金刚石」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2541,7 +3175,9 @@
     "id": 0,
     "type": 158,
     "face": 30000000,
-    "name": "神宝「佛陀金刚石」"
+    "name": "神宝「佛陀金刚石」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2549,7 +3185,9 @@
     "id": 0,
     "type": 159,
     "face": 30000000,
-    "name": "难题「火鼠的皮衣 -不焦躁的内心-」"
+    "name": "难题「火鼠的皮衣 -不焦躁的内心-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2557,7 +3195,9 @@
     "id": 0,
     "type": 160,
     "face": 30000000,
-    "name": "难题「火鼠的皮衣 -不焦躁的内心-」"
+    "name": "难题「火鼠的皮衣 -不焦躁的内心-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2565,7 +3205,9 @@
     "id": 0,
     "type": 161,
     "face": 30000000,
-    "name": "神宝「火蜥蜴之盾」"
+    "name": "神宝「火蜥蜴之盾」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2573,7 +3215,9 @@
     "id": 0,
     "type": 162,
     "face": 30000000,
-    "name": "神宝「火蜥蜴之盾」"
+    "name": "神宝「火蜥蜴之盾」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2581,7 +3225,9 @@
     "id": 0,
     "type": 163,
     "face": 30000000,
-    "name": "难题「燕的子安贝 -永命线-」"
+    "name": "难题「燕的子安贝 -永命线-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2589,7 +3235,9 @@
     "id": 0,
     "type": 164,
     "face": 30000000,
-    "name": "难题「燕的子安贝 -永命线-」"
+    "name": "难题「燕的子安贝 -永命线-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2597,7 +3245,9 @@
     "id": 0,
     "type": 165,
     "face": 30000000,
-    "name": "神宝「无限生命之泉」"
+    "name": "神宝「无限生命之泉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2605,7 +3255,9 @@
     "id": 0,
     "type": 166,
     "face": 30000000,
-    "name": "神宝「无限生命之泉」"
+    "name": "神宝「无限生命之泉」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2613,7 +3265,9 @@
     "id": 0,
     "type": 167,
     "face": 30000000,
-    "name": "难题「蓬莱的弹枝 -七色的弹幕-」"
+    "name": "难题「蓬莱的弹枝 -七色的弹幕-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2621,7 +3275,9 @@
     "id": 0,
     "type": 168,
     "face": 30000000,
-    "name": "难题「蓬莱的弹枝 -七色的弹幕-」"
+    "name": "难题「蓬莱的弹枝 -七色的弹幕-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2629,7 +3285,9 @@
     "id": 0,
     "type": 169,
     "face": 30000000,
-    "name": "神宝「蓬莱的玉枝 -梦色之乡-」"
+    "name": "神宝「蓬莱的玉枝 -梦色之乡-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2637,7 +3295,9 @@
     "id": 0,
     "type": 170,
     "face": 30000000,
-    "name": "神宝「蓬莱的玉枝 -梦色之乡-」"
+    "name": "神宝「蓬莱的玉枝 -梦色之乡-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2645,7 +3305,9 @@
     "id": 0,
     "type": 171,
     "face": 33000000,
-    "name": "「永夜返 -初月-」"
+    "name": "「永夜返 -初月-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2653,7 +3315,9 @@
     "id": 0,
     "type": 172,
     "face": 33000000,
-    "name": "「永夜返 -新月-」"
+    "name": "「永夜返 -新月-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2661,7 +3325,9 @@
     "id": 0,
     "type": 173,
     "face": 33000000,
-    "name": "「永夜返 -上弦月-」"
+    "name": "「永夜返 -上弦月-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2669,7 +3335,9 @@
     "id": 0,
     "type": 174,
     "face": 33000000,
-    "name": "「永夜返 -待宵-」"
+    "name": "「永夜返 -待宵-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2677,7 +3345,9 @@
     "id": 0,
     "type": 175,
     "face": 33000000,
-    "name": "「永夜返 -子时-」"
+    "name": "「永夜返 -子时-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2685,7 +3355,9 @@
     "id": 0,
     "type": 176,
     "face": 33000000,
-    "name": "「永夜返 -子时二刻-」"
+    "name": "「永夜返 -子时二刻-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2693,7 +3365,9 @@
     "id": 0,
     "type": 177,
     "face": 33000000,
-    "name": "「永夜返 -子时三刻-」"
+    "name": "「永夜返 -子时三刻-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2701,7 +3375,9 @@
     "id": 0,
     "type": 178,
     "face": 33000000,
-    "name": "「永夜返 -子时四刻-」"
+    "name": "「永夜返 -子时四刻-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2709,7 +3385,9 @@
     "id": 0,
     "type": 179,
     "face": 33000000,
-    "name": "「永夜返 -丑时-」"
+    "name": "「永夜返 -丑时-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2717,7 +3395,9 @@
     "id": 0,
     "type": 180,
     "face": 33000000,
-    "name": "「永夜返 -丑时二刻-」"
+    "name": "「永夜返 -丑时二刻-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2725,7 +3405,9 @@
     "id": 0,
     "type": 181,
     "face": 33000000,
-    "name": "「永夜返 -丑时三刻-」"
+    "name": "「永夜返 -丑时三刻-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2733,7 +3415,9 @@
     "id": 0,
     "type": 182,
     "face": 33000000,
-    "name": "「永夜返 -丑时四刻-」"
+    "name": "「永夜返 -丑时四刻-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2741,7 +3425,9 @@
     "id": 0,
     "type": 183,
     "face": 33000000,
-    "name": "「永夜返 -寅时-」"
+    "name": "「永夜返 -寅时-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2749,7 +3435,9 @@
     "id": 0,
     "type": 184,
     "face": 33000000,
-    "name": "「永夜返 -寅时二刻-」"
+    "name": "「永夜返 -寅时二刻-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2757,7 +3445,9 @@
     "id": 0,
     "type": 185,
     "face": 33000000,
-    "name": "「永夜返 -寅时三刻-」"
+    "name": "「永夜返 -寅时三刻-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2765,7 +3455,9 @@
     "id": 0,
     "type": 186,
     "face": 33000000,
-    "name": "「永夜返 -寅时四刻-」"
+    "name": "「永夜返 -寅时四刻-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7",
@@ -2773,7 +3465,9 @@
     "id": 0,
     "type": 187,
     "face": 33000000,
-    "name": "「永夜返 -朝雾-」"
+    "name": "「永夜返 -朝雾-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7",
@@ -2781,7 +3475,9 @@
     "id": 0,
     "type": 188,
     "face": 33000000,
-    "name": "「永夜返 -拂晓-」"
+    "name": "「永夜返 -拂晓-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7",
@@ -2789,7 +3485,9 @@
     "id": 0,
     "type": 189,
     "face": 33000000,
-    "name": "「永夜返 -启明星-」"
+    "name": "「永夜返 -启明星-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7",
@@ -2797,7 +3495,9 @@
     "id": 0,
     "type": 190,
     "face": 33000000,
-    "name": "「永夜返 -世明-」"
+    "name": "「永夜返 -世明-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -2805,7 +3505,9 @@
     "id": 0,
     "type": 147,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -2813,7 +3515,9 @@
     "id": 0,
     "type": 148,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -2821,7 +3525,9 @@
     "id": 0,
     "type": 149,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -2829,7 +3535,9 @@
     "id": 0,
     "type": 150,
     "face": 30000000,
-    "name": "药符「壶中的大银河」"
+    "name": "药符「壶中的大银河」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -2837,7 +3545,9 @@
     "id": 0,
     "type": 151,
     "face": 30000000,
-    "name": "难题「龙颈之玉 -五色的弹丸-」"
+    "name": "难题「龙颈之玉 -五色的弹丸-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -2845,7 +3555,9 @@
     "id": 0,
     "type": 152,
     "face": 30000000,
-    "name": "难题「龙颈之玉 -五色的弹丸-」"
+    "name": "难题「龙颈之玉 -五色的弹丸-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -2853,7 +3565,9 @@
     "id": 0,
     "type": 153,
     "face": 30000000,
-    "name": "神宝「耀眼的龙玉」"
+    "name": "神宝「耀眼的龙玉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -2861,7 +3575,9 @@
     "id": 0,
     "type": 154,
     "face": 30000000,
-    "name": "神宝「耀眼的龙玉」"
+    "name": "神宝「耀眼的龙玉」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -2869,7 +3585,9 @@
     "id": 0,
     "type": 155,
     "face": 30000000,
-    "name": "难题「佛御石之钵 -不碎的意志-」"
+    "name": "难题「佛御石之钵 -不碎的意志-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -2877,7 +3595,9 @@
     "id": 0,
     "type": 156,
     "face": 30000000,
-    "name": "难题「佛御石之钵 -不碎的意志-」"
+    "name": "难题「佛御石之钵 -不碎的意志-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -2885,7 +3605,9 @@
     "id": 0,
     "type": 157,
     "face": 30000000,
-    "name": "神宝「佛陀金刚石」"
+    "name": "神宝「佛陀金刚石」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -2893,7 +3615,9 @@
     "id": 0,
     "type": 158,
     "face": 30000000,
-    "name": "神宝「佛陀金刚石」"
+    "name": "神宝「佛陀金刚石」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -2901,7 +3625,9 @@
     "id": 0,
     "type": 159,
     "face": 30000000,
-    "name": "难题「火鼠的皮衣 -不焦躁的内心-」"
+    "name": "难题「火鼠的皮衣 -不焦躁的内心-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -2909,7 +3635,9 @@
     "id": 0,
     "type": 160,
     "face": 30000000,
-    "name": "难题「火鼠的皮衣 -不焦躁的内心-」"
+    "name": "难题「火鼠的皮衣 -不焦躁的内心-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -2917,7 +3645,9 @@
     "id": 0,
     "type": 161,
     "face": 30000000,
-    "name": "神宝「火蜥蜴之盾」"
+    "name": "神宝「火蜥蜴之盾」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -2925,7 +3655,9 @@
     "id": 0,
     "type": 162,
     "face": 30000000,
-    "name": "神宝「火蜥蜴之盾」"
+    "name": "神宝「火蜥蜴之盾」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -2933,7 +3665,9 @@
     "id": 0,
     "type": 163,
     "face": 30000000,
-    "name": "难题「燕的子安贝 -永命线-」"
+    "name": "难题「燕的子安贝 -永命线-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -2941,7 +3675,9 @@
     "id": 0,
     "type": 164,
     "face": 30000000,
-    "name": "难题「燕的子安贝 -永命线-」"
+    "name": "难题「燕的子安贝 -永命线-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -2949,7 +3685,9 @@
     "id": 0,
     "type": 165,
     "face": 30000000,
-    "name": "神宝「无限生命之泉」"
+    "name": "神宝「无限生命之泉」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -2957,7 +3695,9 @@
     "id": 0,
     "type": 166,
     "face": 30000000,
-    "name": "神宝「无限生命之泉」"
+    "name": "神宝「无限生命之泉」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -2965,7 +3705,9 @@
     "id": 0,
     "type": 167,
     "face": 30000000,
-    "name": "难题「蓬莱的弹枝 -七色的弹幕-」"
+    "name": "难题「蓬莱的弹枝 -七色的弹幕-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -2973,7 +3715,9 @@
     "id": 0,
     "type": 168,
     "face": 30000000,
-    "name": "难题「蓬莱的弹枝 -七色的弹幕-」"
+    "name": "难题「蓬莱的弹枝 -七色的弹幕-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -2981,7 +3725,9 @@
     "id": 0,
     "type": 169,
     "face": 30000000,
-    "name": "神宝「蓬莱的玉枝 -梦色之乡-」"
+    "name": "神宝「蓬莱的玉枝 -梦色之乡-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -2989,7 +3735,9 @@
     "id": 0,
     "type": 170,
     "face": 30000000,
-    "name": "神宝「蓬莱的玉枝 -梦色之乡-」"
+    "name": "神宝「蓬莱的玉枝 -梦色之乡-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -2997,7 +3745,9 @@
     "id": 0,
     "type": 171,
     "face": 33000000,
-    "name": "「永夜返 -初月-」"
+    "name": "「永夜返 -初月-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -3005,7 +3755,9 @@
     "id": 0,
     "type": 172,
     "face": 33000000,
-    "name": "「永夜返 -新月-」"
+    "name": "「永夜返 -新月-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -3013,7 +3765,9 @@
     "id": 0,
     "type": 173,
     "face": 33000000,
-    "name": "「永夜返 -上弦月-」"
+    "name": "「永夜返 -上弦月-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -3021,7 +3775,9 @@
     "id": 0,
     "type": 174,
     "face": 33000000,
-    "name": "「永夜返 -待宵-」"
+    "name": "「永夜返 -待宵-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -3029,7 +3785,9 @@
     "id": 0,
     "type": 175,
     "face": 33000000,
-    "name": "「永夜返 -子时-」"
+    "name": "「永夜返 -子时-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -3037,7 +3795,9 @@
     "id": 0,
     "type": 176,
     "face": 33000000,
-    "name": "「永夜返 -子时二刻-」"
+    "name": "「永夜返 -子时二刻-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -3045,7 +3805,9 @@
     "id": 0,
     "type": 177,
     "face": 33000000,
-    "name": "「永夜返 -子时三刻-」"
+    "name": "「永夜返 -子时三刻-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -3053,7 +3815,9 @@
     "id": 0,
     "type": 178,
     "face": 33000000,
-    "name": "「永夜返 -子时四刻-」"
+    "name": "「永夜返 -子时四刻-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -3061,7 +3825,9 @@
     "id": 0,
     "type": 179,
     "face": 33000000,
-    "name": "「永夜返 -丑时-」"
+    "name": "「永夜返 -丑时-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -3069,7 +3835,9 @@
     "id": 0,
     "type": 180,
     "face": 33000000,
-    "name": "「永夜返 -丑时二刻-」"
+    "name": "「永夜返 -丑时二刻-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -3077,7 +3845,9 @@
     "id": 0,
     "type": 181,
     "face": 33000000,
-    "name": "「永夜返 -丑时三刻-」"
+    "name": "「永夜返 -丑时三刻-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -3085,7 +3855,9 @@
     "id": 0,
     "type": 182,
     "face": 33000000,
-    "name": "「永夜返 -丑时四刻-」"
+    "name": "「永夜返 -丑时四刻-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -3093,7 +3865,9 @@
     "id": 0,
     "type": 183,
     "face": 33000000,
-    "name": "「永夜返 -寅时-」"
+    "name": "「永夜返 -寅时-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -3101,7 +3875,9 @@
     "id": 0,
     "type": 184,
     "face": 33000000,
-    "name": "「永夜返 -寅时二刻-」"
+    "name": "「永夜返 -寅时二刻-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -3109,7 +3885,9 @@
     "id": 0,
     "type": 185,
     "face": 33000000,
-    "name": "「永夜返 -寅时三刻-」"
+    "name": "「永夜返 -寅时三刻-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -3117,7 +3895,9 @@
     "id": 0,
     "type": 186,
     "face": 33000000,
-    "name": "「永夜返 -寅时四刻-」"
+    "name": "「永夜返 -寅时四刻-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -3125,7 +3905,9 @@
     "id": 0,
     "type": 187,
     "face": 33000000,
-    "name": "「永夜返 -朝雾-」"
+    "name": "「永夜返 -朝雾-」",
+    "diffMask": 1,
+    "diff": 0
   },
   {
     "ecl": "ecldata7sp",
@@ -3133,7 +3915,9 @@
     "id": 0,
     "type": 188,
     "face": 33000000,
-    "name": "「永夜返 -拂晓-」"
+    "name": "「永夜返 -拂晓-」",
+    "diffMask": 2,
+    "diff": 1
   },
   {
     "ecl": "ecldata7sp",
@@ -3141,7 +3925,9 @@
     "id": 0,
     "type": 189,
     "face": 33000000,
-    "name": "「永夜返 -启明星-」"
+    "name": "「永夜返 -启明星-」",
+    "diffMask": 4,
+    "diff": 2
   },
   {
     "ecl": "ecldata7sp",
@@ -3149,7 +3935,9 @@
     "id": 0,
     "type": 190,
     "face": 33000000,
-    "name": "「永夜返 -世明-」"
+    "name": "「永夜返 -世明-」",
+    "diffMask": 8,
+    "diff": 3
   },
   {
     "ecl": "ecldata7sp",
@@ -3157,7 +3945,9 @@
     "id": 0,
     "type": 210,
     "face": 99999990,
-    "name": "「蓬莱树海」"
+    "name": "「蓬莱树海」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata8",
@@ -3165,7 +3955,9 @@
     "id": 0,
     "type": 191,
     "face": 40000000,
-    "name": "旧史「旧秘境史 -古代史-」"
+    "name": "旧史「旧秘境史 -古代史-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3173,7 +3965,9 @@
     "id": 0,
     "type": 192,
     "face": 40000000,
-    "name": "转世「一条回归桥」"
+    "name": "转世「一条回归桥」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3181,7 +3975,9 @@
     "id": 0,
     "type": 193,
     "face": 40000000,
-    "name": "新史「新幻想史 -现代史-」"
+    "name": "新史「新幻想史 -现代史-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3189,7 +3985,9 @@
     "id": 0,
     "type": 194,
     "face": 45000000,
-    "name": "时效「月岩笠的诅咒」"
+    "name": "时效「月岩笠的诅咒」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3197,7 +3995,9 @@
     "id": 0,
     "type": 195,
     "face": 45000000,
-    "name": "不死「火鸟 -凤翼天翔-」"
+    "name": "不死「火鸟 -凤翼天翔-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3205,7 +4005,9 @@
     "id": 0,
     "type": 196,
     "face": 45000000,
-    "name": "藤原「灭罪寺院伤」"
+    "name": "藤原「灭罪寺院伤」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3213,7 +4015,9 @@
     "id": 0,
     "type": 197,
     "face": 45000000,
-    "name": "不死「徐福时空」"
+    "name": "不死「徐福时空」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3221,7 +4025,9 @@
     "id": 0,
     "type": 198,
     "face": 45000000,
-    "name": "灭罪「正直者之死」"
+    "name": "灭罪「正直者之死」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3229,7 +4035,9 @@
     "id": 0,
     "type": 199,
     "face": 45000000,
-    "name": "虚人「乌」"
+    "name": "虚人「乌」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3237,7 +4045,9 @@
     "id": 0,
     "type": 200,
     "face": 45000000,
-    "name": "不灭「不死鸟之尾」"
+    "name": "不灭「不死鸟之尾」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3245,7 +4055,9 @@
     "id": 0,
     "type": 201,
     "face": 45000000,
-    "name": "蓬莱「凯风快晴 -富士火山-」"
+    "name": "蓬莱「凯风快晴 -富士火山-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3253,7 +4065,9 @@
     "id": 0,
     "type": 202,
     "face": 10000000,
-    "name": "「凤凰附体」"
+    "name": "「凤凰附体」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3261,7 +4075,9 @@
     "id": 0,
     "type": 203,
     "face": 45000000,
-    "name": "「蓬莱人形」"
+    "name": "「蓬莱人形」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8",
@@ -3269,7 +4085,9 @@
     "id": 0,
     "type": 204,
     "face": 10000000,
-    "name": "「不朽的弹幕」"
+    "name": "「不朽的弹幕」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3277,7 +4095,9 @@
     "id": 0,
     "type": 191,
     "face": 40000000,
-    "name": "旧史「旧秘境史 -古代史-」"
+    "name": "旧史「旧秘境史 -古代史-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3285,7 +4105,9 @@
     "id": 0,
     "type": 192,
     "face": 40000000,
-    "name": "转世「一条回归桥」"
+    "name": "转世「一条回归桥」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3293,7 +4115,9 @@
     "id": 0,
     "type": 193,
     "face": 40000000,
-    "name": "新史「新幻想史 -现代史-」"
+    "name": "新史「新幻想史 -现代史-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3301,7 +4125,9 @@
     "id": 0,
     "type": 194,
     "face": 45000000,
-    "name": "时效「月岩笠的诅咒」"
+    "name": "时效「月岩笠的诅咒」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3309,7 +4135,9 @@
     "id": 0,
     "type": 195,
     "face": 45000000,
-    "name": "不死「火鸟 -凤翼天翔-」"
+    "name": "不死「火鸟 -凤翼天翔-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3317,7 +4145,9 @@
     "id": 0,
     "type": 196,
     "face": 45000000,
-    "name": "藤原「灭罪寺院伤」"
+    "name": "藤原「灭罪寺院伤」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3325,7 +4155,9 @@
     "id": 0,
     "type": 197,
     "face": 45000000,
-    "name": "不死「徐福时空」"
+    "name": "不死「徐福时空」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3333,7 +4165,9 @@
     "id": 0,
     "type": 198,
     "face": 45000000,
-    "name": "灭罪「正直者之死」"
+    "name": "灭罪「正直者之死」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3341,7 +4175,9 @@
     "id": 0,
     "type": 199,
     "face": 45000000,
-    "name": "虚人「乌」"
+    "name": "虚人「乌」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3349,7 +4185,9 @@
     "id": 0,
     "type": 200,
     "face": 45000000,
-    "name": "不灭「不死鸟之尾」"
+    "name": "不灭「不死鸟之尾」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3357,7 +4195,9 @@
     "id": 0,
     "type": 201,
     "face": 45000000,
-    "name": "蓬莱「凯风快晴 -富士火山-」"
+    "name": "蓬莱「凯风快晴 -富士火山-」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3365,7 +4205,9 @@
     "id": 0,
     "type": 202,
     "face": 10000000,
-    "name": "「凤凰附体」"
+    "name": "「凤凰附体」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3373,7 +4215,9 @@
     "id": 0,
     "type": 203,
     "face": 45000000,
-    "name": "「蓬莱人形」"
+    "name": "「蓬莱人形」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3381,7 +4225,9 @@
     "id": 0,
     "type": 204,
     "face": 10000000,
-    "name": "「不朽的弹幕」"
+    "name": "「不朽的弹幕」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3389,7 +4235,9 @@
     "id": 0,
     "type": 211,
     "face": 99999990,
-    "name": "「不死鸟重生」"
+    "name": "「不死鸟重生」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata8sp",
@@ -3397,7 +4245,9 @@
     "id": 0,
     "type": 213,
     "face": 99999990,
-    "name": "「无何有净化」"
+    "name": "「无何有净化」",
+    "diffMask": 16,
+    "diff": 4
   },
   {
     "ecl": "ecldata_al",
@@ -3405,7 +4255,9 @@
     "id": 0,
     "type": 218,
     "face": 99999990,
-    "name": "「大木偶剧场的怪人」"
+    "name": "「大木偶剧场的怪人」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata_rm",
@@ -3413,7 +4265,9 @@
     "id": 0,
     "type": 219,
     "face": 99999990,
-    "name": "「绯红的命运」"
+    "name": "「绯红的命运」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata_sk",
@@ -3421,7 +4275,9 @@
     "id": 0,
     "type": 216,
     "face": 99999990,
-    "name": "「收缩的世界」"
+    "name": "「收缩的世界」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata_yk",
@@ -3429,7 +4285,9 @@
     "id": 0,
     "type": 221,
     "face": 10000000,
-    "name": "「深弹幕结界 -梦幻泡影-」"
+    "name": "「深弹幕结界 -梦幻泡影-」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata_ym",
@@ -3437,7 +4295,9 @@
     "id": 0,
     "type": 217,
     "face": 99999990,
-    "name": "「待宵反射卫星斩」"
+    "name": "「待宵反射卫星斩」",
+    "diffMask": 15,
+    "diff": 0
   },
   {
     "ecl": "ecldata_yy",
@@ -3445,6 +4305,8 @@
     "id": 0,
     "type": 220,
     "face": 99999990,
-    "name": "「西行寺无余涅槃」"
+    "name": "「西行寺无余涅槃」",
+    "diffMask": 15,
+    "diff": 0
   }
 ]

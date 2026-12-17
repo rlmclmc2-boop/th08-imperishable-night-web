@@ -160,8 +160,7 @@ async function bootstrap(): Promise<void> {
       scene = 'difficulty';
     } else if (id === 'spell') {
       pendingMode = 'spell';
-      chosenDiff = 1;
-      scene = 'character';
+      scene = 'difficulty';
     } else if (id === 'result') {
       scene = 'result';
     } else if (id === 'music') {
@@ -181,8 +180,10 @@ async function bootstrap(): Promise<void> {
       scene = 'gameplay';
       void game.startRun('extra', 4, chosenTeam, 'ex');
     } else if (pendingMode === 'practice') {
+      selectScene.diffCursor = chosenDiff > 3 ? 1 : chosenDiff;
       scene = 'stage_practice';
     } else if (pendingMode === 'spell') {
+      selectScene.setSpellFilter(chosenDiff);
       scene = 'spell_practice';
     }
   };
@@ -203,7 +204,7 @@ async function bootstrap(): Promise<void> {
         titleScene.handleClick(x, y);
         break;
       case 'difficulty':
-        selectScene.handleDifficultyTap(x, y, (d) => {
+        selectScene.handleDifficultyTap(x, y, pendingMode === 'spell', (d) => {
           chosenDiff = d;
           scene = 'character';
         });
@@ -212,16 +213,24 @@ async function bootstrap(): Promise<void> {
         selectScene.handleCharacterTap(x, y, startFromCharacter);
         break;
       case 'stage_practice':
-        selectScene.handleStagePracticeTap(x, y, (stgKey) => {
-          scene = 'gameplay';
-          void game.startRun('practice', chosenDiff, chosenTeam, stgKey);
-        });
+        selectScene.handleStagePracticeTap(
+          x,
+          y,
+          (d) => {
+            chosenDiff = d;
+          },
+          (stgKey) => {
+            scene = 'gameplay';
+            void game.startRun('practice', chosenDiff, chosenTeam, stgKey);
+          },
+        );
         break;
       case 'spell_practice':
         selectScene.handleSpellPracticeTap(x, y, (sc) => {
           const stgKey = selectScene.getStageKeyForSpell(sc);
+          const spDiff = sc.diff ?? (chosenDiff > 4 ? 1 : chosenDiff);
           scene = 'gameplay';
-          void game.startRun('spell', chosenDiff, chosenTeam, stgKey, sc);
+          void game.startRun('spell', spDiff, chosenTeam, stgKey, sc);
         });
         break;
       case 'music_room':
@@ -357,6 +366,7 @@ async function bootstrap(): Promise<void> {
       case 'difficulty':
         selectScene.updateDifficulty(
           input,
+          pendingMode === 'spell',
           (d) => {
             chosenDiff = d;
             scene = 'character';
@@ -366,12 +376,15 @@ async function bootstrap(): Promise<void> {
         break;
       case 'character':
         selectScene.updateCharacter(input, startFromCharacter, () => {
-          scene = pendingMode === 'extra' || pendingMode === 'spell' ? 'title' : 'difficulty';
+          scene = pendingMode === 'extra' ? 'title' : 'difficulty';
         });
         break;
       case 'stage_practice':
         selectScene.updateStagePractice(
           input,
+          (d) => {
+            chosenDiff = d;
+          },
           (stgKey: StageKey) => {
             scene = 'gameplay';
             void game.startRun('practice', chosenDiff, chosenTeam, stgKey);
@@ -386,8 +399,9 @@ async function bootstrap(): Promise<void> {
           input,
           (sc: SpellCardMeta) => {
             const stgKey = selectScene.getStageKeyForSpell(sc);
+            const spDiff = sc.diff ?? chosenDiff;
             scene = 'gameplay';
-            void game.startRun('spell', chosenDiff, chosenTeam, stgKey, sc);
+            void game.startRun('spell', spDiff, chosenTeam, stgKey, sc);
           },
           () => {
             scene = 'character';
@@ -419,13 +433,18 @@ async function bootstrap(): Promise<void> {
         titleScene.render(ctx, sprites);
         break;
       case 'difficulty':
-        selectScene.renderDifficulty(ctx, sprites);
+        selectScene.renderDifficulty(
+          ctx,
+          sprites,
+          pendingMode === 'spell',
+          pendingMode === 'spell' ? '符卡练习' : pendingMode === 'practice' ? '关卡练习' : '故事模式',
+        );
         break;
       case 'character':
         selectScene.renderCharacter(ctx, sprites, DIFFICULTY_NAMES[chosenDiff]);
         break;
       case 'stage_practice':
-        selectScene.renderStagePractice(ctx, sprites, DIFFICULTY_NAMES[chosenDiff]);
+        selectScene.renderStagePractice(ctx, sprites, chosenDiff > 3 ? 1 : chosenDiff);
         break;
       case 'spell_practice':
         selectScene.renderSpellPractice(ctx, sprites);

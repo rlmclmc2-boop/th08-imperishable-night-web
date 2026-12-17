@@ -72,6 +72,8 @@ export class GameEngine {
 
   spellPracticeTarget: SpellCardMeta | null = null;
   private stageLoading = false;
+  private mystiaBlindTarget = 0;
+  private mystiaBlindAlpha = 0;
 
   constructor(
     private assets: AssetManager,
@@ -120,6 +122,8 @@ export class GameEngine {
     this.msg.active = false;
     this.subState = 'playing';
     this.stageBannerTimer = spellMeta ? 0 : 210;
+    this.mystiaBlindTarget = 0;
+    this.mystiaBlindAlpha = 0;
 
     // Preload stage-specific ANM sheets & ECL/STD files
     const eclName = spellMeta ? spellMeta.ecl : stg.eclFile;
@@ -132,16 +136,13 @@ export class GameEngine {
       this.assets.preloadAnm('face_cdbg'),
     ]);
 
-    // In Spell Practice mode, auto-select the exact difficulty bit matching the chosen Spell Card's ECL declaration!
+    // In Spell Practice mode, ensure diff matches the Spell Card's allowed difficulty mask!
     if (spellMeta) {
-      const sub = eclData.subs[spellMeta.sub];
-      const spIns = sub?.find((ins) => ins.op === 122 && ins.a[3] === spellMeta.name);
-      if (spIns && spIns.rm !== 0xff && spIns.rm !== 0) {
-        for (let d = 0; d < 4; d++) {
-          if ((spIns.rm & (1 << d)) !== 0) {
-            this.diff = d as Difficulty;
-            break;
-          }
+      if (spellMeta.diff !== undefined) {
+        const mask = spellMeta.diffMask ?? 0x0f;
+        const curBit = this.diff === 4 ? 16 : 1 << this.diff;
+        if ((mask & curBit) === 0) {
+          this.diff = spellMeta.diff;
         }
       }
     }
@@ -181,6 +182,7 @@ export class GameEngine {
     }
 
     if (this.stageBannerTimer > 0) this.stageBannerTimer--;
+    this.mystiaBlindAlpha += (this.mystiaBlindTarget - this.mystiaBlindAlpha) * 0.05;
     if (this.spellBannerToast) {
       this.spellBannerToast.timer--;
       if (this.spellBannerToast.timer <= 0) this.spellBannerToast = null;
@@ -282,6 +284,9 @@ export class GameEngine {
       },
       onTimeAdd: (minutes: number) => {
         this.gauge.nightMinutes += minutes;
+      },
+      onMystiaBlindness: (active: boolean) => {
+        this.mystiaBlindTarget = active ? 1 : 0;
       },
     };
   }
@@ -688,6 +693,32 @@ export class GameEngine {
     // 6. Enemy Bullets, Lasers & Particles
     this.bullets.renderBulletsAndLasers(ctx, this.sprites);
 
+    // 6b. Stage 2 Mystia Night Blindness (夜盲视野限制) & Stage 5 Reisen Red-Eye Tint!
+    if (this.mystiaBlindAlpha > 0.02) {
+      ctx.save();
+      const blindGrad = ctx.createRadialGradient(
+        this.player.x,
+        this.player.y,
+        52,
+        this.player.x,
+        this.player.y,
+        145,
+      );
+      blindGrad.addColorStop(0, 'rgba(4, 2, 10, 0)');
+      blindGrad.addColorStop(0.65, `rgba(4, 2, 10, ${(0.72 * this.mystiaBlindAlpha).toFixed(2)})`);
+      blindGrad.addColorStop(1, `rgba(4, 2, 10, ${(0.96 * this.mystiaBlindAlpha).toFixed(2)})`);
+      ctx.fillStyle = blindGrad;
+      ctx.fillRect(0, 0, FIELD_W, FIELD_H);
+      ctx.restore();
+    }
+    if (this.bullets.reisenIllusionTimer > 0) {
+      ctx.save();
+      const pulse = Math.sin(this.bullets.reisenIllusionTimer * 0.12) * 0.14 + 0.14;
+      ctx.fillStyle = `rgba(220, 20, 60, ${pulse.toFixed(2)})`;
+      ctx.fillRect(0, 0, FIELD_W, FIELD_H);
+      ctx.restore();
+    }
+
     // 7. Boss Top HUD (HP Bar, Boss Name, Lives Stars, Spell Card Banner, Countdown Timer!)
     if (boss) {
       this.renderBossOverlay(ctx, boss);
@@ -762,7 +793,9 @@ export class GameEngine {
     // Boss Name & remaining phase stars positioned cleanly below HP bar
     ctx.font = 'bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#fde68a';
-    ctx.fillText(this.stage.bossNameEn, 10, 20);
+    const shownBossName =
+      this.ecl.spell.active && this.ecl.spell.bossName ? this.ecl.spell.bossName : this.stage.bossNameEn;
+    ctx.fillText(shownBossName, 10, 20);
 
     const stars = Math.max(0, Math.min(8, boss.bossLivesRemaining));
     for (let i = 0; i < stars; i++) {

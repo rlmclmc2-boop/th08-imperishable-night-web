@@ -421,6 +421,8 @@ export interface SpellCardMeta {
   type: number;
   face: number;
   name: string;
+  diffMask?: number;
+  diff?: Difficulty;
 }
 
 export interface BgmTrackMeta {

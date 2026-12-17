@@ -1,15 +1,13 @@
 import type { SpriteRenderer } from '../assets/SpriteRenderer';
 import { FIELD_H, FIELD_W, POC_Y } from '../types';
 
-export interface BulletExMod {
-  flags: number;
-  count: number; // iterations or bounce count
-  timer: number; // trigger frames
-  timer2: number;
-  accel: number;
-  angVel: number;
-  newSpeed: number;
-  newAngle: number;
+export interface ExSlotConfig {
+  flag: number;
+  a: number;
+  b: number;
+  c: number;
+  r: number;
+  s: number;
 }
 
 export interface EnemyBullet {
@@ -26,17 +24,37 @@ export interface EnemyBullet {
   age: number;
   delay: number;
   grazed: boolean;
-  exFlags: number;
-  exTimer: number;
-  exCount: number;
-  exAccel: number;
-  exAngVel: number;
-  exSpeed: number;
-  exAngle: number;
-  exStep: number;
-  bounceLeft: number;
   spinAngle: number;
-  protect: boolean;
+  additiveOverride: boolean;
+  alpha: number;
+
+  // Full authentic TH08 multi-slot etEx state!
+  exMask: number;
+  // Accel / Angular velocity (flags 16 / 32)
+  accelTimer: number;
+  accelPerFrame: number;
+  angVelPerFrame: number;
+  // Timed turn / aim (flags 64 / 128)
+  turnMode: 0 | 64 | 128; // 64=abs/rel turn, 128=aim at player
+  turnRelative: boolean;
+  turnDelay: number;
+  turnTimer: number;
+  turnCount: number;
+  turnAngle: number;
+  turnSpeed: number;
+  // Wall bounce (flags 1024=all 4 walls, 2048=left/right/top)
+  bounceMode: 0 | 1024 | 2048;
+  bounceLeft: number;
+  bounceSpeed: number;
+  // Post-bounce / post-turn sprite transform (flag 16384)
+  morphType: number; // -1 if none
+  morphColor: number;
+  // Wait/freeze before moving (flags 4096 / 8192)
+  freezeTimer: number;
+  // Auto-delete after transform (flag 262144)
+  deleteAfterEx: boolean;
+  // Reisen red-eye illusion phase (flags 4194304 / 8388608)
+  illusionPhase: boolean;
 }
 
 export interface EnemyLaser {
@@ -110,7 +128,6 @@ interface BulletVisualSpec {
   spins?: boolean;
 }
 
-// Exact TH08 etama.anm bullet type mapping!
 const BULLET_SPECS: BulletVisualSpec[] = [
   /* 0: Pellet */       { baseSprite: 0, colorCount: 16, hitbox: 2.3, rotates: false },
   /* 1: Ringed Orb */   { baseSprite: 16, colorCount: 16, hitbox: 3.4, rotates: false },
@@ -163,10 +180,11 @@ const LASER_COLORS = [
   '#dddddd',
 ];
 
-const MAX_BULLETS = 2800;
+const MAX_BULLETS = 3000;
 const MAX_LASERS = 96;
 const MAX_ITEMS = 600;
 const MAX_PARTICLES = 500;
+const UNSET_F = -900; // TH08 uses -999.9 to mean "leave unchanged"
 
 export class BulletSystem {
   bullets: EnemyBullet[] = [];
@@ -175,6 +193,7 @@ export class BulletSystem {
   particles: Particle[] = [];
   floatingTexts: FloatingText[] = [];
   activeBulletCount = 0;
+  reisenIllusionTimer = 0;
 
   constructor() {
     for (let i = 0; i < MAX_BULLETS; i++) {
@@ -192,17 +211,28 @@ export class BulletSystem {
         age: 0,
         delay: 0,
         grazed: false,
-        exFlags: 0,
-        exTimer: 0,
-        exCount: 0,
-        exAccel: 0,
-        exAngVel: 0,
-        exSpeed: 0,
-        exAngle: 0,
-        exStep: 0,
-        bounceLeft: 0,
         spinAngle: 0,
-        protect: false,
+        additiveOverride: false,
+        alpha: 1,
+        exMask: 0,
+        accelTimer: 0,
+        accelPerFrame: 0,
+        angVelPerFrame: 0,
+        turnMode: 0,
+        turnRelative: false,
+        turnDelay: 0,
+        turnTimer: 0,
+        turnCount: 0,
+        turnAngle: 0,
+        turnSpeed: -999.9,
+        bounceMode: 0,
+        bounceLeft: 0,
+        bounceSpeed: -999.9,
+        morphType: -1,
+        morphColor: -1,
+        freezeTimer: 0,
+        deleteAfterEx: false,
+        illusionPhase: false,
       });
     }
     for (let i = 0; i < MAX_LASERS; i++) {
@@ -259,6 +289,19 @@ export class BulletSystem {
     for (const p of this.particles) p.active = false;
     this.floatingTexts.length = 0;
     this.activeBulletCount = 0;
+    this.reisenIllusionTimer = 0;
+  }
+
+  triggerReisenIllusion(duration = 95): void {
+    this.reisenIllusionTimer = duration;
+    for (let i = 0; i < MAX_BULLETS; i++) {
+      const b = this.bullets[i];
+      if (!b.active) continue;
+      b.illusionPhase = true;
+      b.angle += (Math.random() - 0.5) * 0.22;
+      b.vx = Math.cos(b.angle) * b.speed;
+      b.vy = Math.sin(b.angle) * b.speed;
+    }
   }
 
   spawnBullet(
@@ -268,8 +311,8 @@ export class BulletSystem {
     speed: number,
     type: number,
     color: number,
-    delay = 8,
-    ex?: Partial<BulletExMod>,
+    flags: number,
+    exSlots?: (ExSlotConfig | null)[],
   ): EnemyBullet | null {
     for (let i = 0; i < MAX_BULLETS; i++) {
       const b = this.bullets[i];
@@ -286,23 +329,93 @@ export class BulletSystem {
         b.color = Math.abs(color) % spec.colorCount;
         b.radius = spec.hitbox;
         b.age = 0;
-        b.delay = delay;
+        // Bit 0 (1) or Bit 1 (2): standard spawn glow delay
+        b.delay = (flags & 0x03) ? 7 : 4;
         b.grazed = false;
-        b.exFlags = ex?.flags ?? 0;
-        b.exTimer = ex?.timer ?? 0;
-        b.exCount = ex?.count ?? 0;
-        b.exAccel = ex?.accel ?? 0;
-        b.exAngVel = ex?.angVel ?? 0;
-        b.exSpeed = ex?.newSpeed ?? speed;
-        b.exAngle = ex?.newAngle ?? 0;
-        b.exStep = 0;
-        b.bounceLeft = (b.exFlags & 0x40) || (b.exFlags & 0x80) ? Math.max(1, b.exCount || 1) : 0;
         b.spinAngle = Math.random() * Math.PI * 2;
-        b.protect = false;
+        b.additiveOverride = (flags & (0x100000 | 0x200000)) !== 0;
+        b.alpha = 1;
+
+        // Reset all ex state
+        b.exMask = flags;
+        b.accelTimer = 0;
+        b.accelPerFrame = 0;
+        b.angVelPerFrame = 0;
+        b.turnMode = 0;
+        b.turnRelative = false;
+        b.turnDelay = 0;
+        b.turnTimer = 0;
+        b.turnCount = 0;
+        b.turnAngle = 0;
+        b.turnSpeed = -999.9;
+        b.bounceMode = 0;
+        b.bounceLeft = 0;
+        b.bounceSpeed = -999.9;
+        b.morphType = -1;
+        b.morphColor = -1;
+        b.freezeTimer = 0;
+        b.deleteAfterEx = (flags & 0x40000) !== 0;
+        b.illusionPhase = false;
+
+        // Apply every matching TH08 etEx slot whose flag bit is enabled in `flags`!
+        if (exSlots) {
+          for (let s = 0; s < exSlots.length; s++) {
+            const slot = exSlots[s];
+            if (!slot || (flags & slot.flag) === 0) continue;
+
+            if (slot.flag === 16 || slot.flag === 32) {
+              // Accel / Angular velocity over `b` frames
+              b.accelTimer = Math.max(1, slot.b || 60);
+              if (slot.r > UNSET_F) b.accelPerFrame = slot.r;
+              if (slot.s > UNSET_F) b.angVelPerFrame = slot.s;
+            } else if (slot.flag === 64 || slot.flag === 128) {
+              // Timed turn (64) or timed aim at player (128)
+              b.turnMode = slot.flag as 64 | 128;
+              b.turnRelative = slot.a !== 0;
+              b.turnDelay = Math.max(0, slot.b);
+              b.turnTimer = b.turnDelay;
+              b.turnCount = slot.c > 0 ? slot.c : 1;
+              b.turnAngle = slot.r;
+              b.turnSpeed = slot.s;
+            } else if (slot.flag === 1024 || slot.flag === 2048) {
+              // Exact TH08 Wall Bounce! 1024 = all 4 walls, 2048 = left/right/top walls!
+              b.bounceMode = slot.flag as 1024 | 2048;
+              b.bounceLeft = slot.c > 0 ? slot.c : 1;
+              b.bounceSpeed = slot.r;
+            } else if (slot.flag === 4096) {
+              b.freezeTimer = Math.max(1, slot.b || 30);
+            } else if (slot.flag === 16384) {
+              // Sprite & color morph on transform/bounce!
+              if (slot.b >= 0) b.morphType = slot.b % BULLET_SPECS.length;
+              if (slot.c >= 0) b.morphColor = slot.c;
+            }
+          }
+        }
+
+        // Also handle standalone bounce flags set directly in `flags` even if slot wasn't set
+        if (b.bounceMode === 0 && (flags & (1024 | 2048)) !== 0) {
+          b.bounceMode = (flags & 1024) ? 1024 : 2048;
+          b.bounceLeft = 1;
+        }
+
         return b;
       }
     }
     return null;
+  }
+
+  private applyMorph(b: EnemyBullet): void {
+    if (b.morphType >= 0) {
+      b.type = b.morphType % BULLET_SPECS.length;
+      const spec = BULLET_SPECS[b.type];
+      b.radius = spec.hitbox;
+      if (b.morphColor >= 0) {
+        b.color = Math.abs(b.morphColor) % spec.colorCount;
+      } else {
+        b.color = b.color % spec.colorCount;
+      }
+      b.morphType = -1;
+    }
   }
 
   spawnLaser(
@@ -327,13 +440,13 @@ export class BulletSystem {
         l.x = x;
         l.y = y;
         l.angle = angle;
-        l.length = Math.max(40, length);
+        l.length = Math.max(60, Math.min(640, length));
         l.width = Math.max(4, Math.min(44, width));
         l.color = Math.abs(color) % LASER_COLORS.length;
         l.age = 0;
-        l.startDelay = Math.max(12, startDelay);
-        l.duration = Math.max(15, duration);
-        l.endDuration = Math.max(10, endDuration);
+        l.startDelay = Math.max(18, Math.min(180, startDelay));
+        l.duration = Math.max(15, Math.min(900, duration));
+        l.endDuration = Math.max(10, Math.min(90, endDuration));
         l.angVel = 0;
         l.grazeCooldown = 0;
         return l;
@@ -443,6 +556,8 @@ export class BulletSystem {
   }
 
   update(playerX: number, playerY: number, isFocused: boolean): void {
+    if (this.reisenIllusionTimer > 0) this.reisenIllusionTimer--;
+
     let activeCount = 0;
     for (let i = 0; i < MAX_BULLETS; i++) {
       const b = this.bullets[i];
@@ -456,53 +571,99 @@ export class BulletSystem {
         continue;
       }
 
-      // TH08 etEx modifiers (speed accel, turn, gravity, bounce)
-      if (b.exFlags !== 0) {
-        // Bit 0 (0x01): initial speed-up / decel
-        if ((b.exFlags & 0x01) && b.age <= Math.max(20, b.exTimer || 30)) {
-          b.speed = Math.max(0.4, b.speed + (b.exAccel || -0.05));
-          b.vx = Math.cos(b.angle) * b.speed;
-          b.vy = Math.sin(b.angle) * b.speed;
-        }
-        // Bit 2 (0x04) / Bit 3 (0x08): angular velocity / spiral
-        if ((b.exFlags & 0x04) || (b.exFlags & 0x08)) {
-          if (b.exTimer === 0 || b.age <= b.exTimer) {
-            b.angle += b.exAngVel;
-            b.speed = Math.max(0.3, b.speed + b.exAccel);
-            b.vx = Math.cos(b.angle) * b.speed;
-            b.vy = Math.sin(b.angle) * b.speed;
-          }
-        }
-        // Bit 4 (0x10) / Bit 5 (0x20): timed stop & turn (optionally aim at player)
-        if (((b.exFlags & 0x10) || (b.exFlags & 0x20)) && b.exTimer > 0 && b.age === b.exTimer) {
-          if (b.exFlags & 0x20) {
-            b.angle = Math.atan2(playerY - b.y, playerX - b.x) + b.exAngle;
+      if (b.freezeTimer > 0) {
+        b.freezeTimer--;
+        activeCount++;
+        continue;
+      }
+
+      // Reisen illusion alpha pulse
+      if (b.illusionPhase && this.reisenIllusionTimer > 0) {
+        b.alpha = 0.25 + 0.25 * Math.sin(this.reisenIllusionTimer * 0.2);
+      } else {
+        b.illusionPhase = false;
+        b.alpha = 1;
+      }
+
+      // 1. Accel / Angular velocity (flags 16 / 32)
+      if (b.accelTimer > 0) {
+        b.accelTimer--;
+        b.speed = Math.max(0.15, Math.min(9.0, b.speed + b.accelPerFrame));
+        b.angle += b.angVelPerFrame;
+        b.vx = Math.cos(b.angle) * b.speed;
+        b.vy = Math.sin(b.angle) * b.speed;
+      }
+
+      // 2. Timed Turn / Re-Aim (flags 64 / 128) — only when NOT coupled as post-bounce trigger (turnDelay > 0)
+      if (b.turnMode !== 0 && b.turnCount > 0 && b.turnDelay > 1) {
+        b.turnTimer--;
+        if (b.turnTimer <= 0) {
+          b.turnCount--;
+          b.turnTimer = b.turnDelay;
+          if (b.turnMode === 128) {
+            b.angle = Math.atan2(playerY - b.y, playerX - b.x) + (b.turnAngle > UNSET_F ? b.turnAngle : 0);
           } else {
-            b.angle += b.exAngle;
+            if (b.turnAngle > UNSET_F) {
+              b.angle = b.turnRelative ? b.angle + b.turnAngle : b.turnAngle;
+            }
           }
-          if (b.exSpeed > 0.05) b.speed = b.exSpeed;
+          if (b.turnSpeed > UNSET_F) {
+            b.speed = Math.max(0.3, Math.min(8.0, Math.abs(b.turnSpeed)));
+          }
           b.vx = Math.cos(b.angle) * b.speed;
           b.vy = Math.sin(b.angle) * b.speed;
-        }
-        // Bit 6 (0x40) / Bit 7 (0x80): wall bounce
-        if (b.bounceLeft > 0) {
-          if (b.x < 4 || b.x > FIELD_W - 4) {
-            b.vx = -b.vx;
-            b.angle = Math.atan2(b.vy, b.vx);
-            b.x = Math.max(4, Math.min(FIELD_W - 4, b.x));
-            b.bounceLeft--;
-          }
-          if (b.y < 4) {
-            b.vy = -b.vy;
-            b.angle = Math.atan2(b.vy, b.vx);
-            b.y = 4;
-            b.bounceLeft--;
+          this.applyMorph(b);
+          if (b.deleteAfterEx && b.turnCount === 0) {
+            b.active = false;
+            continue;
           }
         }
       }
 
+      // 3. Advance position
       b.x += b.vx;
       b.y += b.vy;
+
+      // 4. Authentic TH08 Wall Bounce (1024 = all 4 walls, 2048 = left/right/top walls!)
+      if (b.bounceMode !== 0 && b.bounceLeft > 0) {
+        let bounced = false;
+        if (b.x <= 4 && b.vx < 0) {
+          b.x = 4;
+          b.vx = -b.vx;
+          bounced = true;
+        } else if (b.x >= FIELD_W - 4 && b.vx > 0) {
+          b.x = FIELD_W - 4;
+          b.vx = -b.vx;
+          bounced = true;
+        }
+        if (b.y <= 4 && b.vy < 0) {
+          b.y = 4;
+          b.vy = -b.vy;
+          bounced = true;
+        } else if (b.bounceMode === 1024 && b.y >= FIELD_H - 4 && b.vy > 0) {
+          b.y = FIELD_H - 4;
+          b.vy = -b.vy;
+          bounced = true;
+        }
+
+        if (bounced) {
+          b.bounceLeft--;
+          b.angle = Math.atan2(b.vy, b.vx);
+          if (b.bounceSpeed > UNSET_F) {
+            b.speed = Math.max(0.4, Math.min(8.0, Math.abs(b.bounceSpeed)));
+          }
+          // Paired post-bounce aim-at-player (e.g., Kaguya's bouncing bullets: op 111 [1, 128, 0, 1, 1, ...])
+          if (b.turnMode === 128 && b.turnDelay <= 1 && b.turnCount > 0) {
+            b.turnCount--;
+            b.angle = Math.atan2(playerY - b.y, playerX - b.x) + (b.turnAngle > UNSET_F ? b.turnAngle : 0);
+            if (b.turnSpeed > UNSET_F) b.speed = Math.max(0.4, Math.min(8.0, Math.abs(b.turnSpeed)));
+          }
+          b.vx = Math.cos(b.angle) * b.speed;
+          b.vy = Math.sin(b.angle) * b.speed;
+          this.applyMorph(b);
+          this.spawnBurst(b.x, b.y, '#e0f2fe', 3);
+        }
+      }
 
       if (b.x < -48 || b.x > FIELD_W + 48 || b.y < -48 || b.y > FIELD_H + 48) {
         b.active = false;
@@ -591,7 +752,6 @@ export class BulletSystem {
       const it = this.items[i];
       if (!it.active) continue;
       if (it.y < 0) {
-        // Above-screen indicator triangles (sp 181..187 in etama2)
         const indIdx =
           it.kind === 'power'
             ? 181
@@ -629,7 +789,6 @@ export class BulletSystem {
       ctx.globalCompositeOperation = 'lighter';
 
       if (l.age < l.startDelay) {
-        // Telegraph thin warning beam
         const pulse = 0.35 + 0.35 * Math.sin(l.age * 0.4);
         ctx.strokeStyle = col;
         ctx.globalAlpha = pulse;
@@ -663,7 +822,6 @@ export class BulletSystem {
         ctx.lineTo(l.length, 0);
         ctx.stroke();
 
-        // Origin flare
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(0, 0, curW * 0.65, 0, Math.PI * 2);
@@ -679,7 +837,7 @@ export class BulletSystem {
       const spec = BULLET_SPECS[b.type];
       const spriteId = spec.baseSprite + b.color;
       if (b.delay > 0) {
-        const s = 1 + (b.delay / 8) * 1.15;
+        const s = 1 + (b.delay / 7) * 1.15;
         sprites.drawSprite(ctx, 'etama', spriteId, b.x, b.y, {
           scaleX: s,
           scaleY: s,
@@ -691,7 +849,8 @@ export class BulletSystem {
         const rot = spec.rotates ? b.angle + Math.PI / 2 : spec.spins ? b.spinAngle : 0;
         sprites.drawSprite(ctx, 'etama', spriteId, b.x, b.y, {
           rotation: rot,
-          additive: spec.additive,
+          additive: spec.additive || b.additiveOverride,
+          alpha: b.alpha,
         });
       }
     }
@@ -718,7 +877,7 @@ export class BulletSystem {
       ctx.restore();
     }
 
-    // 4. Floating score / bonus texts
+    // 4. Floating texts
     if (this.floatingTexts.length > 0) {
       ctx.save();
       ctx.font = 'bold 11px monospace';

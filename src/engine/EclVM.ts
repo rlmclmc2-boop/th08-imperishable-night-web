@@ -2,9 +2,10 @@ import type { EclData, EclSubInstr, EclTimelineInstr } from '../assets/AssetMana
 import type { AudioEngine } from '../assets/AudioEngine';
 import type { SpriteRenderer } from '../assets/SpriteRenderer';
 import { FIELD_CX, FIELD_H, FIELD_W, type Difficulty, type StageConfig } from '../types';
-import type { BulletExMod, BulletSystem, ItemKind } from './BulletSystem';
+import type { BulletSystem, ExSlotConfig, ItemKind } from './BulletSystem';
 
 export interface EclThread {
+  slot: number;
   subId: number;
   ip: number;
   time: number;
@@ -26,7 +27,6 @@ export interface BulletEmitterConfig {
   flags: number;
   offsetX: number;
   offsetY: number;
-  ex?: Partial<BulletExMod>;
   sfx: number;
 }
 
@@ -56,6 +56,7 @@ export interface EclEnemy {
   moveEase: number;
   // Circular move
   circleActive: boolean;
+  circleTimer: number;
   originX: number;
   originY: number;
   circleRadius: number;
@@ -90,13 +91,14 @@ export interface EclEnemy {
   bossLivesRemaining: number;
 
   // VM Registers
-  regsI: Int32Array; // 0..11 + LI 12..19 + A..D 20..23 + ARG_A..D 24..27
-  regsF: Float64Array; // 0..9 + LF 10..17 + R,S,M,N 18..21 + ARG_R..N 22..25
+  regsI: Int32Array;
+  regsF: Float64Array;
   mainThread: EclThread;
   asyncThreads: EclThread[];
 
-  // Bullet state
+  // Bullet state + 6 independent TH08 etEx slots!
   bulletCfg: BulletEmitterConfig;
+  exSlots: (ExSlotConfig | null)[];
   autoFireInterval: number;
   autoFireTimer: number;
   noAutoFire: boolean;
@@ -114,7 +116,7 @@ export interface ActiveSpellInfo {
   currentBonus: number;
   timerFrames: number;
   maxTimerFrames: number;
-  failed: boolean; // player missed or bombed
+  failed: boolean;
   cutInTimer: number;
 }
 
@@ -134,6 +136,7 @@ export interface EclContext {
   onSpellEnded: (spell: ActiveSpellInfo, captured: boolean) => void;
   onBossDefeated: (x: number, y: number) => void;
   onTimeAdd: (minutes: number) => void;
+  onMystiaBlindness: (active: boolean) => void;
 }
 
 interface TimelineRunner {
@@ -153,10 +156,6 @@ export class EclVM {
   private nextUid = 1;
   stageFinished = false;
   stageTick = 0;
-
-  // Shared Boss registers (op 86/87 iset_bossvar / fset_bossvar)
-  private bossSharedI = new Int32Array(32);
-  private bossSharedF = new Float64Array(32);
 
   spell: ActiveSpellInfo = this.emptySpell();
   private lastSpellMode = false;
@@ -184,8 +183,6 @@ export class EclVM {
     this.nextUid = 1;
     this.stageFinished = false;
     this.stageTick = 0;
-    this.bossSharedI.fill(0);
-    this.bossSharedF.fill(0);
     this.spell = this.emptySpell();
     this.lastSpellMode = spellPracticeSub !== undefined;
 
@@ -200,8 +197,7 @@ export class EclVM {
     }));
 
     if (spellPracticeSub !== undefined) {
-      // Spawn boss directly into the requested Spell Card sub!
-      const boss = this.spawnEnemy(spellPracticeSub, FIELD_CX, 120, 3200, -1, 0, 50000, false, -1);
+      const boss = this.spawnEnemy(spellPracticeSub, FIELD_CX, 120, 2800, -1, 0, 50000, false, -1);
       if (boss) {
         boss.isBoss = true;
         boss.bossSlot = 0;
@@ -227,6 +223,7 @@ export class EclVM {
 
   private matchesRank(mask: number, diff: Difficulty): boolean {
     if (mask === 0xff || mask === 0) return true;
+    // Extra (diff=4) matches all low-4 bits (or standard Extra scripts use 0xff / bit 0..3)
     const bit = diff === 4 ? 0x0f : 1 << diff;
     return (mask & bit) !== 0;
   }
@@ -246,7 +243,6 @@ export class EclVM {
       }
     }
 
-    // 1. Advance active timelines
     if (!this.lastSpellMode) {
       let anyActive = false;
       for (const tl of this.timelines) {
@@ -256,25 +252,24 @@ export class EclVM {
       }
       if (!anyActive && !this.stageFinished && !ctx.isDialogueActive && !this.getActiveBoss()) {
         this.stageFinished = true;
+        ctx.onMystiaBlindness(false);
         ctx.onStageFinished();
       }
     } else {
-      // Spell practice ends when boss is defeated
       if (this.stageTick > 30 && !this.getActiveBoss() && !this.stageFinished) {
         this.stageFinished = true;
+        ctx.onMystiaBlindness(false);
         ctx.onStageFinished();
       }
     }
 
-    // 2. Update all enemies & bosses
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.active) continue;
       this.updateEnemy(e, ctx);
     }
 
-    // Compact dead enemies occasionally
-    if (this.enemies.length > 96) {
+    if (this.enemies.length > 128) {
       this.enemies = this.enemies.filter((e) => e.active);
     }
   }
@@ -289,7 +284,6 @@ export class EclVM {
       tl.waitingEnemy = false;
     }
 
-    // Smooth skip of very long empty dead-air (>180 frames with zero enemies) so gameplay stays crisp
     if (tl.cursor < tl.instrs.length && this.enemies.every((e) => !e.active)) {
       const nextT = tl.instrs[tl.cursor].t;
       if (nextT - tl.time > 140) {
@@ -309,109 +303,54 @@ export class EclVM {
 
       const a = ins.a;
       switch (ins.op) {
-        case 0: // enmCreate(sub, x, y, life, drop, score)
+        case 0:
         case 1:
-        case 15: {
-          this.spawnEnemy(
-            Number(a[0]),
-            Number(a[1]),
-            Number(a[2]),
-            Number(a[3]),
-            Number(a[4]),
-            0,
-            Number(a[5] ?? 1000),
-            false,
-            -1,
-          );
+        case 15:
+          this.spawnEnemy(Number(a[0]), Number(a[1]), Number(a[2]), Number(a[3]), Number(a[4]), 0, Number(a[5] ?? 1000), false, -1);
           break;
-        }
-        case 2: // enmCreateRand(sub, x, y, randX, life, drop, score)
+        case 2:
         case 4: {
           const rx = Number(a[1]) + (Math.random() - 0.5) * 2 * Number(a[3] || 30);
-          this.spawnEnemy(
-            Number(a[0]),
-            Math.max(20, Math.min(FIELD_W - 20, rx)),
-            Number(a[2]),
-            Number(a[4]),
-            Number(a[5]),
-            0,
-            Number(a[6] ?? 1000),
-            false,
-            -1,
-          );
+          this.spawnEnemy(Number(a[0]), Math.max(20, Math.min(FIELD_W - 20, rx)), Number(a[2]), Number(a[4]), Number(a[5]), 0, Number(a[6] ?? 1000), false, -1);
           break;
         }
-        case 3: // enmCreateRand2(sub, y, life, drop, score)
+        case 3:
         case 5: {
           const rx = 32 + Math.random() * (FIELD_W - 64);
-          this.spawnEnemy(
-            Number(a[0]),
-            rx,
-            Number(a[1]),
-            Number(a[2]),
-            Number(a[3]),
-            0,
-            Number(a[4] ?? 1000),
-            false,
-            -1,
-          );
+          this.spawnEnemy(Number(a[0]), rx, Number(a[1]), Number(a[2]), Number(a[3]), 0, Number(a[4] ?? 1000), false, -1);
           break;
         }
-        case 6: {
-          // readMsg(entryId)
-          const entryId = Number(a[0] ?? 0);
-          ctx.onStartMsg(entryId);
+        case 6:
+          ctx.onStartMsg(Number(a[0] ?? 0));
           break;
-        }
-        case 7: {
-          // waitMsg
+        case 7:
           if (ctx.isDialogueActive) {
             tl.waitingMsg = true;
             return;
           }
           break;
-        }
-        case 8: {
-          // runEvent -> Boss BGM / stage event
+        case 8:
           ctx.onTriggerBossBgm();
           break;
-        }
-        case 9: {
-          // collectItems
+        case 9:
           ctx.bullets.collectAllItems();
           break;
-        }
-        case 10: {
-          // waitEnemy (wait for active boss to finish)
+        case 10:
           if (this.getActiveBoss() !== null) {
             tl.waitingEnemy = true;
             return;
           }
           break;
-        }
-        case 11: // enmCreateDropExtra(sub, x, y, life, drop, extra, score)
-        case 12: {
-          this.spawnEnemy(
-            Number(a[0]),
-            Number(a[1]),
-            Number(a[2]),
-            Number(a[3]),
-            Number(a[4]),
-            Number(a[5] ?? 2),
-            Number(a[6] ?? 1500),
-            false,
-            -1,
-          );
+        case 11:
+        case 12:
+          this.spawnEnemy(Number(a[0]), Number(a[1]), Number(a[2]), Number(a[3]), Number(a[4]), Number(a[5] ?? 2), Number(a[6] ?? 1500), false, -1);
           break;
-        }
         case 13: {
-          // waitTimeline(tlId)
           const tid = Number(a[0] ?? 0);
           if (this.timelines[tid]) this.timelines[tid].active = false;
           break;
         }
         case 14: {
-          // resumeTimeline(tlId)
           const tid = Number(a[0] ?? 0);
           if (this.timelines[tid]) {
             this.timelines[tid].active = true;
@@ -420,11 +359,9 @@ export class EclVM {
           }
           break;
         }
-        case 16: {
-          // Stage complete!
+        case 16:
           tl.active = false;
           return;
-        }
       }
     }
 
@@ -443,9 +380,22 @@ export class EclVM {
     scoreValue: number,
     isFamiliar: boolean,
     ownerBossUid: number,
+    parent?: EclEnemy,
   ): EclEnemy | null {
     if (!this.ecl || subId < 0 || subId >= this.ecl.subs.length) return null;
     const hp = Math.max(1, life || 20);
+    const regsI = new Int32Array(32);
+    const regsF = new Float64Array(32);
+
+    // Authentic TH08 parent-to-child register inheritance!
+    // Copies parent's I0..I11 & F0..F9 AND maps parent's A..D -> ARG_A..D, R..N -> ARG_R..N
+    if (parent) {
+      regsI.set(parent.regsI.subarray(0, 12), 0);
+      regsF.set(parent.regsF.subarray(0, 10), 0);
+      regsI.set(parent.regsI.subarray(20, 24), 24);
+      regsF.set(parent.regsF.subarray(18, 22), 22);
+    }
+
     const e: EclEnemy = {
       uid: this.nextUid++,
       active: true,
@@ -470,6 +420,7 @@ export class EclVM {
       moveDuration: 0,
       moveEase: 0,
       circleActive: false,
+      circleTimer: 0,
       originX: x,
       originY: y,
       circleRadius: 0,
@@ -500,9 +451,9 @@ export class EclVM {
       anmFile: 'enemy',
       anmScript: 0,
       bossLivesRemaining: 1,
-      regsI: new Int32Array(32),
-      regsF: new Float64Array(32),
-      mainThread: { subId, ip: 0, time: 0, wait: 0, callStack: [], active: true },
+      regsI,
+      regsF,
+      mainThread: { slot: -1, subId, ip: 0, time: 0, wait: 0, callStack: [], active: true },
       asyncThreads: [],
       bulletCfg: {
         mode: 96,
@@ -519,6 +470,7 @@ export class EclVM {
         offsetY: 0,
         sfx: 6,
       },
+      exSlots: [null, null, null, null, null, null],
       autoFireInterval: 0,
       autoFireTimer: 0,
       noAutoFire: false,
@@ -533,12 +485,12 @@ export class EclVM {
     e.life -= dmg;
     e.lastFrameDamage += dmg;
 
-    // Check life threshold interrupt (boss phase transition!)
+    // Check life threshold interrupt (boss non-spell -> spell card transition!)
     if (e.lifeThreshold >= 0 && e.life <= e.lifeThreshold && e.lifeThresholdSub >= 0) {
       const targetSub = e.lifeThresholdSub;
       e.lifeThreshold = -1;
       e.lifeThresholdSub = -1;
-      this.handleBossPhaseInterrupt(e, targetSub, true, ctx);
+      this.handleBossPhaseInterrupt(e, targetSub, true, false, ctx);
       return false;
     }
 
@@ -546,7 +498,7 @@ export class EclVM {
       if (e.isBoss && e.interruptSub >= 0) {
         const nextSub = e.interruptSub;
         e.interruptSub = -1;
-        this.handleBossPhaseInterrupt(e, nextSub, true, ctx);
+        this.handleBossPhaseInterrupt(e, nextSub, true, true, ctx);
         return false;
       }
       this.killEnemy(e, true, ctx);
@@ -555,33 +507,44 @@ export class EclVM {
     return false;
   }
 
-  private handleBossPhaseInterrupt(e: EclEnemy, targetSub: number, defeatedByDamage: boolean, ctx: EclContext): void {
-    // End active spell card if one was running!
+  private handleBossPhaseInterrupt(
+    e: EclEnemy,
+    targetSub: number,
+    defeatedByDamage: boolean,
+    wasDeathInterrupt: boolean,
+    ctx: EclContext,
+  ): void {
     if (this.spell.active && e.isBoss) {
       const captured = defeatedByDamage && !this.spell.failed;
       ctx.onSpellEnded({ ...this.spell }, captured);
       this.spell.active = false;
     }
-    // Kill boss familiars and clear enemy bullets into star items!
+    ctx.onMystiaBlindness(false);
     this.killFamiliarsOf(e.uid, ctx);
     ctx.bullets.cancelBullets(true);
     ctx.audio.playSfx('se_enep01', 0.95, 100);
     ctx.bullets.spawnBurst(e.x, e.y, '#f5d0fe', 26, true);
 
-    // Drop phase rewards
     for (let k = 0; k < 6; k++) {
-      ctx.bullets.spawnItem(k % 2 === 0 ? 'point' : 'power', e.x + (Math.random() - 0.5) * 60, e.y + (Math.random() - 0.5) * 30);
+      ctx.bullets.spawnItem(
+        k % 2 === 0 ? 'point' : 'power',
+        e.x + (Math.random() - 0.5) * 60,
+        e.y + (Math.random() - 0.5) * 30,
+      );
     }
 
-    // Jump boss main thread into targetSub
     if (this.ecl && targetSub >= 0 && targetSub < this.ecl.subs.length) {
-      e.mainThread = { subId: targetSub, ip: 0, time: 0, wait: 0, callStack: [], active: true };
+      e.mainThread = { slot: -1, subId: targetSub, ip: 0, time: 0, wait: 0, callStack: [], active: true };
       e.asyncThreads = [];
       e.lifeThreshold = -1;
       e.timerThreshold = -1;
       e.timerThresholdSub = -1;
-      e.life = Math.max(e.life, 1000);
-      e.maxLife = Math.max(e.maxLife, e.life);
+      e.exSlots = [null, null, null, null, null, null];
+      if (wasDeathInterrupt || e.life <= 0) {
+        // Give safe default HP until next sub executes lifeSet (op 131)
+        e.life = 1500;
+        e.maxLife = 1500;
+      }
     } else {
       this.killEnemy(e, true, ctx);
     }
@@ -608,6 +571,7 @@ export class EclVM {
           ctx.onSpellEnded({ ...this.spell }, !this.spell.failed);
           this.spell.active = false;
         }
+        ctx.onMystiaBlindness(false);
         this.killFamiliarsOf(e.uid, ctx);
         ctx.bullets.cancelBullets(true);
         ctx.onBossDefeated(e.x, e.y);
@@ -633,7 +597,6 @@ export class EclVM {
     if (main) {
       ctx.bullets.spawnItem(main, e.x, e.y);
     } else if (e.dropItem === -2) {
-      // -2 in TH08 means drop Time Orb when in Youkai/Human gauge sweet spot or power/point
       ctx.bullets.spawnItem(ctx.playerIsYoukai ? 'time_orb' : 'power', e.x, e.y);
     }
     if (e.isFamiliar) {
@@ -653,18 +616,15 @@ export class EclVM {
     e.lastFrameDamage = 0;
     if (e.invuln > 0) e.invuln--;
 
-    // Timer threshold check (boss spell / non-spell timeout!)
     if (e.timerThreshold >= 0 && e.mainThread.time >= e.timerThreshold && e.timerThresholdSub >= 0) {
       const targetSub = e.timerThresholdSub;
       e.timerThreshold = -1;
       e.timerThresholdSub = -1;
-      this.handleBossPhaseInterrupt(e, targetSub, false, ctx);
+      this.handleBossPhaseInterrupt(e, targetSub, false, false, ctx);
     }
 
-    // Run main ECL thread
     this.stepThread(e, e.mainThread, ctx);
 
-    // Run async helper threads
     for (let i = e.asyncThreads.length - 1; i >= 0; i--) {
       const th = e.asyncThreads[i];
       if (!th.active) {
@@ -676,7 +636,6 @@ export class EclVM {
 
     if (!e.active) return;
 
-    // Auto-fire bullet emitter
     if (e.autoFireInterval > 0 && !e.noAutoFire) {
       e.autoFireTimer--;
       if (e.autoFireTimer <= 0) {
@@ -685,11 +644,9 @@ export class EclVM {
       }
     }
 
-    // Movement update
     if (e.moveDuration > 0 && e.moveTimer < e.moveDuration) {
       e.moveTimer++;
       let t = e.moveTimer / e.moveDuration;
-      // TH08 ease modes: 0=linear, 1/4=decel, 2=accel, 3=smoothstep
       if (e.moveEase === 1 || e.moveEase === 4) {
         t = 1 - (1 - t) * (1 - t);
       } else if (e.moveEase === 2) {
@@ -708,6 +665,10 @@ export class EclVM {
       e.circleRadius = Math.max(0, e.circleRadius + e.circleRadiusVel);
       e.x = e.originX + Math.cos(e.circleAngle) * e.circleRadius;
       e.y = e.originY + Math.sin(e.circleAngle) * e.circleRadius;
+      if (e.circleTimer > 0) {
+        e.circleTimer--;
+        if (e.circleTimer === 0) e.circleActive = false;
+      }
     } else {
       e.angle += e.angleVel;
       e.speed += e.accel;
@@ -722,8 +683,7 @@ export class EclVM {
       e.y = Math.max(e.limitTop, Math.min(e.limitBottom, e.y));
     }
 
-    // Despawn non-boss enemies that fly far off-screen after initial entry
-    if (!e.isBoss && e.age > 90 && (e.x < -72 || e.x > FIELD_W + 72 || e.y < -90 || e.y > FIELD_H + 72)) {
+    if (!e.isBoss && e.age > 90 && (e.x < -80 || e.x > FIELD_W + 80 || e.y < -100 || e.y > FIELD_H + 80)) {
       e.active = false;
     }
   }
@@ -763,7 +723,6 @@ export class EclVM {
         th.time = ret.time;
       } else {
         th.active = false;
-        // If main thread finishes on a non-boss enemy without delete, let it finish naturally if offscreen
       }
     }
   }
@@ -776,39 +735,36 @@ export class EclVM {
   }
 
   private getVar(e: EclEnemy, id: number, ctx: EclContext): number {
-    // Integer registers
-    if (id >= 10000 && id <= 10003) return e.regsI[id - 10000]; // I0..I3
-    if (id >= 10036 && id <= 10039) return e.regsI[4 + (id - 10036)]; // I4..I7
-    if (id >= 10004 && id <= 10007) return e.regsI[8 + (id - 10004)]; // I8..I11
-    if (id >= 10008 && id <= 10015) return e.regsI[12 + (id - 10008)]; // LI0..LI7
-    // Float registers
-    if (id >= 10016 && id <= 10023) return e.regsF[id - 10016]; // F0..F7
-    if (id === 10094) return e.regsF[8]; // F8
-    if (id === 10095) return e.regsF[9]; // F9
-    if (id === 10030) return e.regsF[10]; // LF0
-    if (id === 10031) return e.regsF[11]; // LF1
-    if (id >= 10024 && id <= 10029) return e.regsF[12 + (id - 10024)]; // LF2..LF7
-    // ARG_A..D / A..D / ARG_R..N / R..N
+    if (id >= 10000 && id <= 10003) return e.regsI[id - 10000];
+    if (id >= 10036 && id <= 10039) return e.regsI[4 + (id - 10036)];
+    if (id >= 10004 && id <= 10007) return e.regsI[8 + (id - 10004)];
+    if (id >= 10008 && id <= 10015) return e.regsI[12 + (id - 10008)];
+    if (id >= 10016 && id <= 10023) return e.regsF[id - 10016];
+    if (id === 10094) return e.regsF[8];
+    if (id === 10095) return e.regsF[9];
+    if (id === 10030) return e.regsF[10];
+    if (id === 10031) return e.regsF[11];
+    if (id >= 10024 && id <= 10029) return e.regsF[12 + (id - 10024)];
     if (id >= 10053 && id <= 10056) return e.regsI[24 + (id - 10053)];
     if (id >= 10061 && id <= 10064) return e.regsI[20 + (id - 10061)];
     if (id >= 10057 && id <= 10060) return e.regsF[22 + (id - 10057)];
     if (id >= 10065 && id <= 10068) return e.regsF[18 + (id - 10065)];
 
     switch (id) {
-      case 10032: return Math.floor(Math.random() * 0x7fffffff); // RAND
-      case 10033: return Math.random(); // RANDF [0, 1)
-      case 10035: return Math.random() * 2 - 1; // RANDF2 [-1, 1)
-      case 10040: return ctx.diff; // DIFF
-      case 10041: return 16 + ctx.diff * 8; // RANK
+      case 10032: return Math.floor(Math.random() * 0x7fffffff);
+      case 10033: return Math.random();
+      case 10035: return Math.random() * 2 - 1;
+      case 10040: return ctx.diff;
+      case 10041: return 16 + ctx.diff * 8;
       case 10042: return e.x;
       case 10043: return e.y;
       case 10044: return e.z;
       case 10045: return ctx.playerX;
       case 10046: return ctx.playerY;
       case 10047: return 0;
-      case 10048: return Math.atan2(ctx.playerY - e.y, ctx.playerX - e.x); // ANGLE_PLAYER
-      case 10049: return e.mainThread.time; // TIME
-      case 10050: return Math.hypot(ctx.playerX - e.x, ctx.playerY - e.y); // DIST_PLAYER
+      case 10048: return Math.atan2(ctx.playerY - e.y, ctx.playerX - e.x);
+      case 10049: return e.mainThread.time;
+      case 10050: return Math.hypot(ctx.playerX - e.x, ctx.playerY - e.y);
       case 10051: return e.life;
       case 10052: return 0;
       case 10069: return e.angle;
@@ -824,7 +780,7 @@ export class EclVM {
       case 10079: return e.moveTargetX;
       case 10080: return e.moveTargetY;
       case 10081: return 0;
-      case 10082: return (Math.random() * 2 - 1) * Math.PI; // RANDRAD
+      case 10082: return (Math.random() * 2 - 1) * Math.PI;
       case 10083: return e.lastFrameDamage;
       case 10084: return e.bossSlot;
       case 10088: return e.lifeThreshold;
@@ -883,12 +839,12 @@ export class EclVM {
     const dst = () => Math.round(Number(a[0] ?? 0));
 
     switch (ins.op) {
-      case 0: // nop
+      case 0:
       case 3:
       case 84:
       case 85:
         break;
-      case 1: // delete
+      case 1:
         if (th === e.mainThread) {
           if (e.isBoss && this.spell.active) {
             ctx.onSpellEnded({ ...this.spell }, false);
@@ -899,14 +855,14 @@ export class EclVM {
           th.active = false;
         }
         return true;
-      case 2: // wait(frames)
+      case 2:
         th.wait = Math.max(0, Math.round(arg(0)));
         return true;
-      case 4: // jmp(time, idx)
+      case 4:
         th.time = Math.round(arg(0));
         th.ip = Math.max(0, Math.round(Number(a[1] ?? 0)));
         break;
-      case 5: { // loop(time, idx, counterVar)
+      case 5: {
         const cid = Math.round(Number(a[2] ?? 0));
         const cur = this.getVar(e, cid, ctx) - 1;
         this.setVar(e, cid, cur);
@@ -916,12 +872,12 @@ export class EclVM {
         }
         break;
       }
-      case 6: // iset
-      case 7: // fset
+      case 6:
+      case 7:
         this.setVar(e, dst(), arg(1));
         break;
-      case 8: // iset_rand_sign
-      case 9: // fset_rand_sign
+      case 8:
+      case 9:
         this.setVar(e, dst(), (Math.random() < 0.5 ? -1 : 1) * arg(1));
         break;
       case 10: case 15: this.setVar(e, dst(), this.getVar(e, dst(), ctx) + arg(1)); break;
@@ -954,28 +910,27 @@ export class EclVM {
       case 31: this.setVar(e, dst(), this.getVar(e, dst(), ctx) - 1); break;
       case 32: this.setVar(e, dst(), Math.sin(arg(1))); break;
       case 33: this.setVar(e, dst(), Math.cos(arg(1))); break;
-      case 34: // mathAngle(dst, x1, y1, x2, y2)
+      case 34:
         this.setVar(e, dst(), Math.atan2(arg(4) - arg(2), arg(3) - arg(1)));
         break;
-      case 37: { // normRad
+      case 37: {
         let v = this.getVar(e, dst(), ctx);
         while (v > Math.PI) v -= Math.PI * 2;
         while (v < -Math.PI) v += Math.PI * 2;
         this.setVar(e, dst(), v);
         break;
       }
-      case 38: { // mathCirclePos(dstX, dstY, ang, rad)
+      case 38: {
         const ang = arg(2);
         const rad = arg(3);
         this.setVar(e, Math.round(Number(a[0])), Math.cos(ang) * rad);
         this.setVar(e, Math.round(Number(a[1])), Math.sin(ang) * rad);
         break;
       }
-      case 39: // mathDistance(dst, x1, y1, x2, y2)
+      case 39:
         this.setVar(e, dst(), Math.hypot(arg(3) - arg(1), arg(4) - arg(2)));
         break;
 
-      // Conditional jumps (40..51)
       case 40: case 41: if (arg(0) === arg(1)) { th.time = Math.round(arg(2)); th.ip = Math.round(Number(a[3])); } break;
       case 42: case 43: if (arg(0) !== arg(1)) { th.time = Math.round(arg(2)); th.ip = Math.round(Number(a[3])); } break;
       case 44: case 45: if (arg(0) < arg(1)) { th.time = Math.round(arg(2)); th.ip = Math.round(Number(a[3])); } break;
@@ -983,7 +938,7 @@ export class EclVM {
       case 48: case 49: if (arg(0) > arg(1)) { th.time = Math.round(arg(2)); th.ip = Math.round(Number(a[3])); } break;
       case 50: case 51: if (arg(0) >= arg(1)) { th.time = Math.round(arg(2)); th.ip = Math.round(Number(a[3])); } break;
 
-      case 52: { // call(subId)
+      case 52: {
         const target = Math.round(arg(0));
         if (this.ecl && target >= 0 && target < this.ecl.subs.length && th.callStack.length < 16) {
           th.callStack.push({ subId: th.subId, ip: th.ip, time: th.time });
@@ -993,7 +948,7 @@ export class EclVM {
         }
         break;
       }
-      case 53: { // ret
+      case 53: {
         if (th.callStack.length > 0) {
           const r = th.callStack.pop()!;
           th.subId = r.subId;
@@ -1006,7 +961,6 @@ export class EclVM {
         break;
       }
 
-      // Animation selectors (54..62)
       case 54: case 55: case 56: case 57:
         e.anmFile = 'enemy';
         e.anmScript = Math.max(0, Math.round(arg(0)));
@@ -1016,14 +970,14 @@ export class EclVM {
         e.anmScript = Math.max(0, Math.round(arg(0)));
         break;
 
-      // Movement (63..76)
-      case 63: // movePos(x, y)
+      // Movement (63..76) — corrected speed-to-distance scaling & circle initial angle!
+      case 63:
         e.x = arg(0);
         e.y = arg(1);
         e.moveDuration = 0;
         e.circleActive = false;
         break;
-      case 64: // movePosTime(dur, ease, x, y)
+      case 64:
         e.moveStartX = e.x;
         e.moveStartY = e.y;
         e.moveTargetX = arg(2);
@@ -1033,37 +987,41 @@ export class EclVM {
         e.moveEase = Math.round(arg(1));
         e.circleActive = false;
         break;
-      case 65: // moveDir(angle, speed)
+      case 65:
         e.angle = arg(0);
         e.speed = arg(1);
         e.moveDuration = 0;
         e.circleActive = false;
         break;
-      case 66: { // moveDirTime(dur, ease, angle, dist)
+      case 66: { // moveDirTime(dur, ease, angle, speedPerFrame)
+        const dur = Math.max(1, Math.round(arg(0)));
+        const ease = Math.round(arg(1));
         const ang = arg(2);
-        const dist = arg(3);
+        const spd = arg(3);
+        const totalDist = spd * dur * (ease === 1 || ease === 4 ? 0.55 : 1.0);
         e.moveStartX = e.x;
         e.moveStartY = e.y;
-        e.moveTargetX = e.x + Math.cos(ang) * dist;
-        e.moveTargetY = e.y + Math.sin(ang) * dist;
-        e.moveDuration = Math.max(1, Math.round(arg(0)));
+        e.moveTargetX = e.x + Math.cos(ang) * totalDist;
+        e.moveTargetY = e.y + Math.sin(ang) * totalDist;
+        e.moveDuration = dur;
         e.moveTimer = 0;
-        e.moveEase = Math.round(arg(1));
+        e.moveEase = ease;
         e.circleActive = false;
         break;
       }
-      case 67: // moveRandTime(dur, ease, dist)
-      case 178: {
+      case 67:
+      case 178: { // moveRandTime(dur, ease, speedPerFrame)
         const dur = Math.max(1, Math.round(arg(0)));
         const ease = Math.round(arg(1));
-        const dist = arg(2) || 70;
+        const spd = Math.abs(arg(2)) || 1.2;
+        const dist = Math.max(36, Math.min(130, spd * dur * 0.7));
         const left = e.hasLimit ? e.limitLeft : 48;
         const right = e.hasLimit ? e.limitRight : FIELD_W - 48;
         const top = e.hasLimit ? e.limitTop : 48;
-        const bot = e.hasLimit ? e.limitBottom : 185;
+        const bot = e.hasLimit ? e.limitBottom : 175;
         let tx = e.x;
         let ty = e.y;
-        for (let tries = 0; tries < 8; tries++) {
+        for (let tries = 0; tries < 10; tries++) {
           const ang = Math.random() * Math.PI * 2;
           const cx = e.x + Math.cos(ang) * dist;
           const cy = e.y + Math.sin(ang) * dist * 0.65;
@@ -1085,11 +1043,11 @@ export class EclVM {
         e.circleActive = false;
         break;
       }
-      case 68: // relative movePos
+      case 68:
         e.x += arg(0);
         e.y += arg(1);
         break;
-      case 69: // relative movePosTime(dur, ease, dx, dy)
+      case 69:
         e.moveStartX = e.x;
         e.moveStartY = e.y;
         e.moveTargetX = e.x + arg(2);
@@ -1101,30 +1059,35 @@ export class EclVM {
         break;
       case 70: e.angleVel = arg(0); break;
       case 71: e.accel = arg(0); break;
-      case 72: // moveCircleAbs(dur, ox, oy, rad, ang, angSpd, radVel)
+      case 72: // moveCircleAbs(dur, ox, oy, initAngle, angSpd, initRad, radVel)
         e.circleActive = true;
         e.moveDuration = 0;
+        e.circleTimer = Math.max(0, Math.round(arg(0)));
         e.originX = arg(1);
         e.originY = arg(2);
-        e.circleRadius = arg(3);
-        e.circleAngle = arg(4);
-        e.circleSpeed = arg(5);
+        e.circleAngle = arg(3);
+        e.circleSpeed = arg(4);
+        e.circleRadius = Math.max(0, arg(5));
         e.circleRadiusVel = arg(6);
         break;
-      case 73: // moveCircle(dur, rad, angSpd, radVel)
+      case 73: // moveCircle(dur, initAngle, angSpd, radVel)
         e.circleActive = true;
         e.moveDuration = 0;
+        e.circleTimer = Math.max(0, Math.round(arg(0)));
         e.originX = e.x;
         e.originY = e.y;
-        e.circleRadius = arg(1);
+        e.circleAngle = arg(1);
         e.circleSpeed = arg(2);
+        e.circleRadius = 0;
         e.circleRadiusVel = arg(3);
         break;
-      case 74:
+      case 74: // moveCircleChange(dur, angSpd, radVel)
+        e.circleActive = true;
+        e.circleTimer = Math.max(0, Math.round(arg(0)));
         e.circleSpeed = arg(1);
         e.circleRadiusVel = arg(2);
         break;
-      case 75: // moveLimit(left, top, right, bottom)
+      case 75:
         e.hasLimit = true;
         e.limitLeft = Math.max(24, Math.min(FIELD_W - 24, arg(0)));
         e.limitTop = Math.max(24, Math.min(FIELD_H - 60, arg(1)));
@@ -1135,57 +1098,49 @@ export class EclVM {
         e.hasLimit = false;
         break;
 
-      case 77: // hitboxSet
+      case 77:
         e.hitboxW = Math.max(12, arg(0));
         e.hitboxH = Math.max(12, arg(1));
         break;
       case 80: e.flags |= Math.round(arg(0)); break;
       case 81: e.flags &= ~Math.round(arg(0)); break;
 
-      case 86: { // iset_bossvar
+      case 86:
+      case 87: {
         const boss = this.getActiveBoss();
         if (boss) this.setVar(boss, Math.round(Number(a[0])), arg(1));
         break;
       }
-      case 87: { // fset_bossvar
+      case 88: {
         const boss = this.getActiveBoss();
-        if (boss) this.setVar(boss, Math.round(Number(a[0])), arg(1));
-        break;
-      }
-      case 88: { // bossCall(slot, subId)
-        const boss = this.getActiveBoss();
+        const slot = Math.round(arg(0));
         const subId = Math.round(arg(1));
         if (boss && this.ecl && subId >= 0 && subId < this.ecl.subs.length) {
-          boss.asyncThreads.push({ subId, ip: 0, time: 0, wait: 0, callStack: [], active: true });
+          this.startAsyncThread(boss, slot, subId);
         }
         break;
       }
 
-      // Familiars & Child Enemies (90..95)
-      case 90: case 91: case 92: { // familiarCreateA / familiarCreate / familiarCreateF
+      // Familiars & Child Enemies (90..95) WITH full parent register inheritance!
+      case 90:
+      case 91:
+      case 92: {
         const subId = Math.round(arg(0));
         const fx = ins.op === 90 ? arg(1) : e.x + arg(1);
         const fy = ins.op === 90 ? arg(2) : e.y + arg(2);
-        const life = Math.max(30, Math.round(arg(3)));
-        const fam = this.spawnEnemy(subId, fx, fy, life, Math.round(arg(4)), 0, Math.round(arg(5)), true, e.uid);
-        if (fam) {
-          fam.regsI.set(e.regsI.subarray(20, 24), 24); // Pass A..D -> ARG_A..D
-          fam.regsF.set(e.regsF.subarray(18, 22), 22); // Pass R..N -> ARG_R..N
-        }
+        const life = Math.max(20, Math.round(arg(3)));
+        this.spawnEnemy(subId, fx, fy, life, Math.round(arg(4)), 0, Math.round(arg(5)), true, e.uid, e);
         break;
       }
-      case 93: case 94: { // enmCreateA / enmCreate
+      case 93:
+      case 94: {
         const subId = Math.round(arg(0));
         const ex = ins.op === 93 ? arg(1) : e.x + arg(1);
         const ey = ins.op === 93 ? arg(2) : e.y + arg(2);
-        const child = this.spawnEnemy(subId, ex, ey, Math.max(10, Math.round(arg(4))), Math.round(arg(5)), 0, Math.round(arg(6)), false, e.uid);
-        if (child) {
-          child.regsI.set(e.regsI.subarray(20, 24), 24);
-          child.regsF.set(e.regsF.subarray(18, 22), 22);
-        }
+        this.spawnEnemy(subId, ex, ey, Math.max(10, Math.round(arg(4))), Math.round(arg(5)), 0, Math.round(arg(6)), false, e.uid, e);
         break;
       }
-      case 95: // enmKillAll (kills non-boss enemies/familiars)
+      case 95:
         this.killFamiliarsOf(-1, ctx);
         break;
 
@@ -1206,52 +1161,51 @@ export class EclVM {
         }
         break;
       }
-      case 105: // etOnAuto(interval)
+      case 105:
         e.autoFireInterval = Math.max(0, Math.round(arg(0)));
         e.autoFireTimer = e.autoFireInterval;
         break;
-      case 106: // etOnAutoDelay
+      case 106:
         e.autoFireTimer = Math.max(1, Math.round(arg(0)));
         break;
-      case 107: // etDelay (disable immediate fire on 96..104, fire only via 108/109)
+      case 107:
         e.noAutoFire = true;
         break;
-      case 108: // etOn (re-enable immediate fire)
+      case 108:
         e.noAutoFire = false;
         break;
-      case 109: // etNow
+      case 109:
         this.fireBulletConfig(e, ctx);
         break;
-      case 110: // etOffset(ox, oy)
+      case 110:
         e.bulletCfg.offsetX = arg(0);
         e.bulletCfg.offsetY = arg(1);
         break;
-      case 111: // etEx(slot, flags, count, timer, timer2, f1, f2)
-        e.bulletCfg.ex = {
-          flags: Math.round(arg(1)),
-          count: Math.round(arg(2)),
-          timer: Math.round(arg(3)),
-          timer2: Math.round(arg(4)),
-          accel: arg(5),
-          angVel: arg(6),
-          newSpeed: Math.abs(arg(5)) > 0.05 ? Math.abs(arg(5)) : 2.2,
-          newAngle: arg(6),
+      case 111: { // Authentic 6-slot TH08 etEx(slot, flag, a, b, c, r, s)!!
+        const slotIdx = Math.max(0, Math.min(5, Math.round(arg(0))));
+        e.exSlots[slotIdx] = {
+          flag: Math.round(arg(1)),
+          a: Math.round(arg(2)),
+          b: Math.round(arg(3)),
+          c: Math.round(arg(4)),
+          r: arg(5),
+          s: arg(6),
         };
         break;
-      case 112: // etCancel (clear ex)
-        e.bulletCfg.ex = undefined;
+      }
+      case 112:
+        e.exSlots = [null, null, null, null, null, null];
         break;
-      case 113: // etSound
+      case 113:
         e.bulletCfg.sfx = Math.round(arg(0));
         break;
 
-      // Lasers (114..121, 167)
+      // Lasers (114..121, 167) — fixed arg(6) length!
       case 114:
       case 115: {
-        // laserOn / laserOnAimed(type, color, angle, speed, startOffset, length, endOffset, width, startDelay, duration, endDelay, ...)
         const color = Math.round(arg(1));
         const baseAng = ins.op === 115 ? Math.atan2(ctx.playerY - e.y, ctx.playerX - e.x) + arg(2) : arg(2);
-        const len = Math.max(120, Math.abs(arg(5)) || 360);
+        const len = Math.max(120, Math.abs(arg(6)) || Math.abs(arg(5)) || 380);
         const width = Math.max(6, Math.min(36, Math.abs(arg(7)) || 12));
         const startDelay = Math.max(18, Math.round(arg(8)) || 35);
         const duration = Math.max(20, Math.round(arg(9)) || 90);
@@ -1261,7 +1215,7 @@ export class EclVM {
         break;
       }
       case 116: e.laserId = Math.round(arg(0)); break;
-      case 117: { // laserRotate(id, deltaAngle)
+      case 117: {
         const lid = Math.round(arg(0));
         const da = arg(1);
         for (const l of ctx.bullets.lasers) {
@@ -1269,7 +1223,7 @@ export class EclVM {
         }
         break;
       }
-      case 119: { // laserOffset(id, x, y, z)
+      case 119: {
         const lid = Math.round(arg(0));
         for (const l of ctx.bullets.lasers) {
           if (l.active && l.ownerId === e.uid && l.id === lid) {
@@ -1279,14 +1233,14 @@ export class EclVM {
         }
         break;
       }
-      case 121: { // laserBreak(id)
+      case 121: {
         const lid = Math.round(arg(0));
         for (const l of ctx.bullets.lasers) {
           if (l.active && l.ownerId === e.uid && l.id === lid) l.active = false;
         }
         break;
       }
-      case 167: { // laserAngle(id, ang)
+      case 167: {
         const lid = Math.round(arg(0));
         for (const l of ctx.bullets.lasers) {
           if (l.active && l.ownerId === e.uid && l.id === lid) l.angle = arg(1);
@@ -1299,10 +1253,10 @@ export class EclVM {
         const spId = Math.round(Number(a[0] ?? 0));
         const spType = Math.round(Number(a[1] ?? 0));
         const bonus = Math.max(100000, Math.round(Number(a[2] ?? 1000000)));
-        const name = String(a[3] ?? 'Spell Card');
+        const name = String(a[3] ?? '符卡');
         const bossName = String(a[4] ?? ctx.stage.bossNameJa);
         const comment = `${String(a[5] ?? '')} ${String(a[6] ?? '')}`.trim();
-        const timerFrames = e.timerThreshold > 0 ? e.timerThreshold : 2400;
+        const timerFrames = e.timerThreshold > 0 && e.timerThreshold < 20000 ? e.timerThreshold : 2400;
 
         this.spell = {
           active: true,
@@ -1330,93 +1284,111 @@ export class EclVM {
         }
         break;
       }
-      case 124: { // playSound
+      case 124: {
         const sid = Math.round(arg(0));
         if (sid >= 0) ctx.audio.playSfxById(sid);
         break;
       }
-      case 127: { // setBoss(slot)
+      case 127: {
         const slot = Math.round(arg(0));
         e.isBoss = slot >= 0;
         e.bossSlot = slot;
         if (e.isBoss) e.anmFile = 'stage';
         break;
       }
-      case 130: { // setInterrupt(subId)
+      case 130:
         e.interruptSub = Math.round(arg(0));
         break;
-      }
-      case 131: { // lifeSet(hp)
+      case 131: {
         const hp = Math.max(50, Math.round(arg(0)));
         e.life = hp;
         e.maxLife = hp;
         break;
       }
-      case 132: { // timerSet(val)
+      case 132:
         e.mainThread.time = Math.round(arg(0));
         break;
-      }
-      case 133: { // lifeThreshold(hp, subId)
-        e.lifeThreshold = Math.round(arg(0));
-        e.lifeThresholdSub = Math.round(arg(1));
+      case 133: // FIXED! TH08 op 133 format is SSN: (slot, hp_threshold, sub_id)!
+        e.lifeThreshold = Math.round(arg(1));
+        e.lifeThresholdSub = Math.round(arg(2));
         break;
-      }
-      case 134: { // timerThreshold(frames, subId)
-        e.timerThreshold = Math.max(60, Math.round(arg(0)));
+      case 134: { // timerThreshold(frames, sub_id)
+        const frames = Math.round(arg(0));
+        e.timerThreshold = frames > 0 && frames < 100000 ? frames : -1;
         e.timerThresholdSub = Math.round(arg(1));
-        if (this.spell.active) {
+        if (this.spell.active && e.timerThreshold > 0) {
           this.spell.timerFrames = e.timerThreshold;
           this.spell.maxTimerFrames = e.timerThreshold;
         }
         break;
       }
-      case 135: { // callAsync(slot, subId)
+      case 135: { // callAsync(slot, sub_id) — replaces same slot cleanly!
+        const slot = Math.round(arg(0));
         const subId = Math.round(arg(1));
-        if (this.ecl && subId >= 0 && subId < this.ecl.subs.length && e.asyncThreads.length < 6) {
-          e.asyncThreads.push({ subId, ip: 0, time: 0, wait: 0, callStack: [], active: true });
+        this.startAsyncThread(e, slot, subId);
+        break;
+      }
+      case 136: { // funcCall — Stage 2 Mystia Night Blindness (arg0=1 on, 0 off)!
+        if (ctx.stage.key === '2') {
+          ctx.onMystiaBlindness(Math.round(arg(0)) === 1);
         }
         break;
       }
-      case 141: // dropItemId
+      case 137: { // funcSet — Stage 5 Reisen Lunatic Red Eyes illusion (arg0=13)!
+        if (ctx.stage.key === '5' && Math.round(arg(0)) >= 0) {
+          ctx.bullets.triggerReisenIllusion(85);
+          ctx.audio.playSfx('se_kira00', 0.65, 100);
+        }
+        break;
+      }
+      case 141:
+      case 143:
         e.dropItem = Math.round(arg(0));
         break;
-      case 142: // dropItems(count)
+      case 142:
         for (let i = 0; i < Math.min(12, Math.round(arg(0))); i++) {
           ctx.bullets.spawnItem(i % 2 === 0 ? 'point' : 'power', e.x + (Math.random() - 0.5) * 60, e.y + (Math.random() - 0.5) * 40);
         }
         break;
-      case 143:
-        e.dropItem = Math.round(arg(0));
-        break;
       case 144:
         e.dropExtra = Math.max(0, Math.round(arg(0)));
         break;
-      case 148: // setLives(n)
+      case 148:
         e.bossLivesRemaining = Math.max(0, Math.round(arg(0)));
         break;
-      case 155: // spellTimeout
+      case 155:
         if (this.spell.active) {
           this.spell.failed = true;
           this.spell.currentBonus = 0;
         }
         break;
-      case 160: // setInvuln(frames)
+      case 160:
         e.invuln = Math.max(0, Math.round(arg(0)));
         break;
-      case 162: // etClear
+      case 162:
         ctx.bullets.cancelBullets(false);
         break;
-      case 168: // dropPointItems
+      case 168:
         for (let i = 0; i < Math.min(16, Math.round(arg(0))); i++) {
           ctx.bullets.spawnItem('point', e.x + (Math.random() - 0.5) * 80, e.y + (Math.random() - 0.5) * 40);
         }
         break;
-      case 181: // timeAdd30
+      case 181:
         ctx.onTimeAdd(30);
         break;
     }
 
     return false;
+  }
+
+  private startAsyncThread(e: EclEnemy, slot: number, subId: number): void {
+    if (!this.ecl) return;
+    // Remove existing thread in this slot
+    const existingIdx = e.asyncThreads.findIndex((t) => t.slot === slot);
+    if (existingIdx !== -1) e.asyncThreads.splice(existingIdx, 1);
+    if (subId >= 0 && subId < this.ecl.subs.length) {
+      e.asyncThreads.push({ slot, subId, ip: 0, time: 0, wait: 0, callStack: [], active: true });
+    }
   }
 
   private fireBulletConfig(e: EclEnemy, ctx: EclContext): void {
@@ -1434,49 +1406,52 @@ export class EclVM {
     for (let layer = 0; layer < c2; layer++) {
       const layerT = c2 > 1 ? layer / (c2 - 1) : 0;
       let spd = cfg.speed1 + (cfg.speed2 - cfg.speed1) * layerT;
-      if (!Number.isFinite(spd) || Math.abs(spd) < 0.25) spd = 2.0;
-      spd = Math.max(0.55, Math.min(7.5, Math.abs(spd)));
+      if (!Number.isFinite(spd)) spd = 2.0;
+      // Allow zero initial speed when etEx accel/turn will launch the bullet!
+      const hasMotionEx = (cfg.flags & (16 | 32 | 64 | 128)) !== 0;
+      if (!hasMotionEx && Math.abs(spd) < 0.25) spd = 1.8;
+      spd = Math.max(hasMotionEx ? 0 : 0.45, Math.min(7.5, Math.abs(spd)));
 
       for (let i = 0; i < c1; i++) {
         let ang = 0;
         let bSpd = spd;
 
         switch (cfg.mode) {
-          case 96: // etFanAimed
+          case 96:
             ang = aim + cfg.angle1 + (i - (c1 - 1) / 2) * cfg.angle2;
             break;
-          case 97: // etFan
+          case 97:
             ang = cfg.angle1 + (i - (c1 - 1) / 2) * cfg.angle2;
             break;
-          case 98: // etRingAimed
+          case 98:
             ang = aim + cfg.angle1 + (i / c1) * Math.PI * 2;
             break;
-          case 99: // etRing
+          case 99:
             ang = cfg.angle1 + (i / c1) * Math.PI * 2;
             break;
-          case 100: // etRingAimedAway
+          case 100:
             ang = aim + cfg.angle1 + ((i + 0.5) / c1) * Math.PI * 2;
             break;
-          case 101: // etRingAway
+          case 101:
             ang = cfg.angle1 + ((i + 0.5) / c1) * Math.PI * 2;
             break;
-          case 102: // etRandAng
+          case 102:
             ang = cfg.angle1 + (Math.random() * 2 - 1) * (cfg.angle2 || Math.PI);
             break;
-          case 103: // etRandSpd
+          case 103:
             ang = aim + cfg.angle1 + (i - (c1 - 1) / 2) * cfg.angle2;
             bSpd = Math.min(cfg.speed1, cfg.speed2) + Math.random() * Math.abs(cfg.speed1 - cfg.speed2);
-            bSpd = Math.max(0.6, Math.min(6.5, bSpd || 2.0));
+            bSpd = Math.max(0.5, Math.min(6.5, bSpd || 2.0));
             break;
-          case 104: // etRand
+          case 104:
           default:
             ang = cfg.angle1 + (Math.random() * 2 - 1) * (cfg.angle2 || Math.PI);
             bSpd = Math.min(cfg.speed1, cfg.speed2) + Math.random() * Math.abs(cfg.speed1 - cfg.speed2);
-            bSpd = Math.max(0.6, Math.min(6.5, bSpd || 2.0));
+            bSpd = Math.max(0.5, Math.min(6.5, bSpd || 2.0));
             break;
         }
 
-        ctx.bullets.spawnBullet(ox, oy, ang, bSpd, cfg.type, cfg.color, 7, cfg.ex);
+        ctx.bullets.spawnBullet(ox, oy, ang, bSpd, cfg.type, cfg.color, cfg.flags, e.exSlots);
       }
     }
   }
@@ -1487,7 +1462,6 @@ export class EclVM {
       if (!e.active) continue;
 
       if (e.isFamiliar) {
-        // Authentic TH08 rotating glowing familiar circle (etama sp[192] orange / sp[214] blue)
         const rot = e.age * 0.08 * (e.uid % 2 === 0 ? 1 : -1);
         sprites.drawSprite(ctx, 'etama', e.uid % 2 === 0 ? 192 : 214, e.x, e.y, {
           rotation: rot,
@@ -1500,10 +1474,10 @@ export class EclVM {
 
       if (e.isBoss || e.anmFile === 'stage') {
         const bobY = Math.sin(e.age * 0.07) * 3.5;
-        const drawn = sprites.drawScriptFrame(ctx, stage.enmAnm, 0, e.age, e.x, e.y + bobY) ||
+        const drawn =
+          sprites.drawScriptFrame(ctx, stage.enmAnm, 0, e.age, e.x, e.y + bobY) ||
           sprites.drawSprite(ctx, stage.enmAnm, Math.floor(e.age / 8) % 4, e.x, e.y + bobY);
         if (!drawn) {
-          // Graceful fallback glowing aura if ANM script empty
           ctx.save();
           ctx.fillStyle = '#f472b6';
           ctx.beginPath();
@@ -1512,9 +1486,9 @@ export class EclVM {
           ctx.restore();
         }
       } else {
-        // Regular stage fairy / spirit from original enemy.anm!
-        const ok = sprites.drawScriptFrame(ctx, 'enemy', e.anmScript, e.age, e.x, e.y) ||
-          sprites.drawSprite(ctx, 'enemy', ((e.anmScript % 8) * 16) + (Math.floor(e.age / 6) % 4), e.x, e.y);
+        const ok =
+          sprites.drawScriptFrame(ctx, 'enemy', e.anmScript, e.age, e.x, e.y) ||
+          sprites.drawSprite(ctx, 'enemy', (e.anmScript % 8) * 16 + (Math.floor(e.age / 6) % 4), e.x, e.y);
         if (!ok) {
           sprites.drawSprite(ctx, 'enemy', Math.floor(e.age / 6) % 4, e.x, e.y);
         }
