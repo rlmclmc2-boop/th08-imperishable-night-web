@@ -50,24 +50,17 @@ export class SelectScene {
   ) {}
 
   initSpellList(): void {
-    const seen = new Set<string>();
+    const seenType = new Set<number>();
     const list: SpellCardMeta[] = [];
     for (const sc of this.assets.spellCards) {
       // Include all stage Spell Practice cards (*sp) AND all 6 standalone character Last Word ECLs (ecldata_*)!
       if (!sc.ecl.endsWith('sp') && !sc.ecl.startsWith('ecldata_')) continue;
-      const key = `${sc.ecl}:${sc.sub}:${sc.type}:${sc.diff ?? 0}:${sc.name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      // Deduplicate by official TH08 spell number (type 0..221 -> exact 222 unique spells!)
+      if (seenType.has(sc.type)) continue;
+      seenType.add(sc.type);
       list.push(sc);
     }
-    // Sort normal spells first, then the 17 Last Words (type 205..221) in official TH08 order!
-    list.sort((a, b) => {
-      const aLw = a.type >= 205 ? 1 : 0;
-      const bLw = b.type >= 205 ? 1 : 0;
-      if (aLw !== bLw) return aLw - bLw;
-      if (aLw === 1) return a.type - b.type;
-      return 0;
-    });
+    list.sort((a, b) => a.type - b.type);
     this.allSpells = list;
     this.setSpellFilter(-1);
   }
@@ -653,7 +646,7 @@ export class SelectScene {
       ctx.font = '11px monospace';
       ctx.fillStyle = rec && rec.captured > 0 ? '#4ade80' : '#94a3b8';
       const capStr = rec ? `收 ${rec.captured}/${rec.seen}` : '收 0/0';
-      const tagLabel = isLw ? `LW#${sc.type - 204}` : `${stgKey.toUpperCase()}面`;
+      const tagLabel = isLw ? `LW#${sc.type + 1}` : `#${String(sc.type + 1).padStart(3, '0')} ${stgKey.toUpperCase()}面`;
       ctx.fillText(`[${tagLabel}] ${capStr}`, bx + bw - 10, by + 18);
     }
 

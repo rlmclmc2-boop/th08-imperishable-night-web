@@ -72,10 +72,11 @@ export class GameEngine {
   gameOverCursor = 0;
   dawnGameOver = false;
   continuesUsed = 0;
+  spellsCapturedRun = 0;
   extendIndex = 0;
   // Authentic TH08 1UP Extend thresholds by Point Items!
-  private readonly storyExtendPoints = [50, 125, 200, 300, 450];
-  private readonly extraExtendPoints = [200, 500];
+  private readonly storyExtendPoints = [100, 250, 500, 800, 1100];
+  private readonly extraExtendPoints = [200, 666];
 
   spellPracticeTarget: SpellCardMeta | null = null;
   private stageLoading = false;
@@ -105,6 +106,7 @@ export class GameEngine {
     this.teamId = teamId;
     this.soloMode = soloMode;
     this.continuesUsed = 0;
+    this.spellsCapturedRun = 0;
     this.extendIndex = 0;
     this.dawnGameOver = false;
     this.spellPracticeTarget = spellMeta ?? null;
@@ -119,7 +121,7 @@ export class GameEngine {
 
     this.player.setShtData(this.assets.shtData);
     this.player.reset(teamId, lives, bombs, fullPower, soloMode);
-    this.gauge.resetRun(soloMode);
+    this.gauge.resetRun(soloMode, teamId);
 
     const stg = STAGES.find((s) => s.key === startStageKey) ?? STAGES[0];
     await this.loadStage(stg, spellMeta);
@@ -134,6 +136,7 @@ export class GameEngine {
           bossNameJa: lwOverride.bossName,
           bossNameEn: lwOverride.bossName,
           enmAnm: lwOverride.enmAnm,
+          bossSpriteBase: lwOverride.bossSpriteBase,
           bossFaceAnm: lwOverride.bossFaceAnm,
           bossBgm: lwOverride.bgm,
         }
@@ -174,7 +177,7 @@ export class GameEngine {
 
     this.std.setStage(effectiveStage, stdData);
     this.gauge.startStage(effectiveStage.timeQuota[this.diff] ?? 200);
-    this.ecl.loadStage(eclData, spellMeta ? spellMeta.sub : undefined, isLastWord);
+    this.ecl.loadStage(eclData, spellMeta ? spellMeta.sub : undefined, isLastWord, spellMeta?.hp);
     void this.audio.playBgm(
       spellMeta ? (isLastWord ? 'th08_17' : effectiveStage.bossBgm) : effectiveStage.stageBgm,
       true,
@@ -245,7 +248,7 @@ export class GameEngine {
     const eclCtx = this.makeEclContext();
     this.ecl.update(eclCtx);
 
-    // 5. Update Bullets, Lasers, Items, Particles (Authentic TH08 PoC & Sakuya pull radius!)
+    // 5. Update Bullets, Lasers, Items, Particles (Authentic TH08 PoC, Magic=160, Sakuya slow fall, Time Orb ceasefire!)
     const canPocCollect =
       this.player.power >= 128 || this.player.isFocused || this.player.isMarisaHuman;
     this.bullets.update(
@@ -253,6 +256,9 @@ export class GameEngine {
       this.player.y,
       this.player.isFocused,
       canPocCollect,
+      this.player.pocY,
+      this.player.itemFallMultiplier,
+      this.player.isShooting,
       this.player.extraItemPullRadius,
     );
 
@@ -272,7 +278,9 @@ export class GameEngine {
       playerX: this.player.x,
       playerY: this.player.y,
       playerIsYoukai: this.player.isYoukaiActive,
-      timeQuotaMet: this.gauge.stageTimeOrbs >= this.gauge.stageQuota,
+      playerBombActive: this.player.bomb.active,
+      timeQuotaMet: this.gauge.stageQuota === 0 || this.gauge.stageTimeOrbs >= this.gauge.stageQuota,
+      spellsCapturedCount: this.spellsCapturedRun,
       isDialogueActive: () => this.msg.active,
       bullets: this.bullets,
       audio: this.audio,
@@ -308,10 +316,16 @@ export class GameEngine {
         const key = `${this.stage.key}:${spell.name}`;
         const rec = (this.save.spellRecords[key] ||= { seen: 0, captured: 0, bestBonus: 0 });
         if (captured) {
+          this.spellsCapturedRun++;
           rec.captured++;
           const bonus = Math.max(10000, spell.currentBonus);
           if (bonus > rec.bestBonus) rec.bestBonus = bonus;
           this.player.score += bonus;
+          // Authentic TH08: Capturing a Spell awards Time Orbs (Survival spell = 650; normal = scaled by remaining time!)
+          const orbReward = spell.isTimeoutSpell
+            ? 650
+            : Math.max(15, Math.round((spell.timerFrames / Math.max(1, spell.maxTimerFrames)) * 180));
+          this.gauge.addTimeOrb(orbReward);
           this.audio.playSfx('se_cardget', 0.95, 80);
           this.audio.playSfx('se_bonus', 0.85, 80);
           this.spellBannerToast = {
@@ -334,7 +348,13 @@ export class GameEngine {
         this.bullets.collectAllItems();
       },
       onTimeAdd: (minutes: number) => {
-        this.gauge.nightMinutes += minutes;
+        this.gauge.addNightMinutes(minutes);
+        // Authentic TH08 6B Rule: reaching 05:00 AM during Imperishable Shooting skips remaining Final Spells and clears the stage!
+        if (this.stage.key === '6b' && this.gauge.isDawn && !this.ecl.stageFinished) {
+          this.ecl.stageFinished = true;
+          this.bullets.cancelBullets(true, undefined, undefined, undefined, 'star', true);
+          this.beginStageClear();
+        }
       },
       onMystiaBlindness: (active: boolean) => {
         this.mystiaBlindTarget = active ? 1 : 0;
@@ -343,24 +363,37 @@ export class GameEngine {
   }
 
   private handlePlayerHit(eclCtx: ReturnType<GameEngine['makeEclContext']>): void {
-    // Authentic TH08 Last Spell / Imperishable Shooting rule (op 176 playerNullify):
+    // Authentic TH08 Spell Practice / Last Word: first hit immediately fails & ends attempt (no normal Miss/respawn!)
+    if (this.mode === 'spell') {
+      this.audio.playSfx('se_pldead00', 0.9, 100);
+      this.bullets.spawnBurst(this.player.x, this.player.y, '#f87171', 20, true);
+      this.ecl.markSpellFailed();
+      this.subState = 'game_over';
+      this.gameOverCursor = 0;
+      return;
+    }
+    // Authentic TH08 Boss Last Spell / Imperishable Shooting rule (op 176 playerNullify):
     // Getting hit fails & ends the Last Spell immediately WITHOUT losing a life or power!
-    if (this.ecl.isLastSpellActive && this.mode !== 'spell') {
+    if (this.ecl.isLastSpellActive) {
       if (this.ecl.failLastSpellByPlayerHit(eclCtx)) {
         this.player.invulnTimer = 95;
         return;
       }
     }
-    this.player.triggerHit(this.audio, this.bullets);
+    const quotaMet = this.gauge.stageQuota === 0 || this.gauge.stageTimeOrbs >= this.gauge.stageQuota;
+    this.player.triggerHit(this.audio, this.bullets, this.ecl.spell.active, quotaMet);
     this.ecl.markSpellFailed();
   }
 
   private resolveCollisions(eclCtx: ReturnType<GameEngine['makeEclContext']>): void {
     const px = this.player.x;
     const py = this.player.y;
-    const hitR = this.player.hitboxRadius;
+    const hitHalf = this.player.hitboxHalfSize;
     const grazeR = this.player.grazeRadius;
     const isYoukai = this.player.isYoukaiActive;
+    const familiarYoukai = this.player.familiarYoukaiEffective;
+    // Authentic TH08: Youkai Full (+80%..) grants a shot damage bonus!
+    const shotDmgMul = isYoukai && this.gauge.isYoukaiMax ? 1.2 : 1.0;
 
     // A. Player Shots vs Enemies / Familiars
     for (let i = 0; i < this.player.shots.length; i++) {
@@ -370,8 +403,8 @@ export class GameEngine {
       for (let j = 0; j < this.ecl.enemies.length; j++) {
         const e = this.ecl.enemies[j];
         if (!e.active) continue;
-        // Authentic TH08 Rule: Youkai shots pass harmlessly through Familiars (while Human destroys them)!
-        if (s.isYoukaiShot && e.isFamiliar) continue;
+        // Authentic TH08 Rule: Youkai shots pass harmlessly through Familiars (with 8-frame switch delay)!
+        if (familiarYoukai && e.isFamiliar) continue;
 
         const dx = Math.abs(s.x - e.x);
         const dy = Math.abs(s.y - e.y);
@@ -380,20 +413,37 @@ export class GameEngine {
           this.audio.playSfx(e.life < e.maxLife * 0.25 ? 'se_damage01' : 'se_damage00', 0.24, 55);
           this.player.score += 100;
 
-          // Authentic TH08 Time Orb generation:
-          // - Human Max (-80%..-100%): hitting enemies generates Time Orbs directly
-          // - Youkai Max (+80%..+100%): shooting bosses during Spell Cards also generates Time Orbs
-          if (!s.isYoukaiShot && this.gauge.isHumanMax && this.ecl.stageTick % 8 === 0) {
+          // Authentic TH08 Human Full (-80% / -30% Ghost) hit Time Orb generation (Solo Human ~1.5x Pair!)
+          const orbPeriod = this.soloMode === 'human' ? 5 : 8;
+          if (!s.isYoukaiShot && this.gauge.isHumanMax && this.ecl.stageTick % orbPeriod === 0) {
             this.gauge.addTimeOrb(1);
+            this.ecl.onTimeOrbCollected();
             this.player.score += 500;
-          } else if (s.isYoukaiShot && this.gauge.isYoukaiMax && e.isBoss && this.ecl.spell.active && this.ecl.stageTick % 12 === 0) {
-            this.gauge.addTimeOrb(1);
           }
 
-          const killed = this.ecl.damageEnemy(e, s.damage, eclCtx);
+          const dmg = Math.max(1, Math.round(s.damage * shotDmgMul));
+          const killed = this.ecl.damageEnemy(e, dmg, eclCtx, false);
+
+          // Authentic TH08 Marisa Missile AoE splash explosion on hit!
+          if (s.splashRadius > 0) {
+            this.bullets.spawnBurst(s.x, s.y, '#fb923c', 6);
+            const r2 = s.splashRadius * s.splashRadius;
+            for (const oe of this.ecl.enemies) {
+              if (!oe.active || oe === e) continue;
+              if (familiarYoukai && oe.isFamiliar) continue;
+              const sdx = oe.x - s.x;
+              const sdy = oe.y - s.y;
+              if (sdx * sdx + sdy * sdy <= r2) {
+                this.ecl.damageEnemy(oe, Math.max(1, Math.round(dmg * 0.55)), eclCtx, false);
+              }
+            }
+          }
+
           if (killed) {
             this.player.score += e.scoreValue;
-            // Authentic TH08: destroying enemies at Human Max drops Time Orbs; at Youkai Max awards Time Orbs directly!
+            if (e.isFamiliar && !isYoukai) {
+              this.gauge.onFamiliarKilledByHuman();
+            }
             if (this.gauge.isHumanMax) {
               this.bullets.spawnItem('time_orb', e.x, e.y);
             } else if (this.gauge.isYoukaiMax) {
@@ -405,32 +455,46 @@ export class GameEngine {
       }
     }
 
-    // B. Active Player Bomb AoE damage
+    // B. Active Player Bomb AoE damage (per-character authentic behavior!)
     if (this.player.bomb.active && this.player.bomb.timer % 4 === 0) {
-      const dmg = this.player.bomb.isLastSpell ? 38 : 26;
+      const dmg = this.player.bomb.isLastSpell ? 36 : 24;
+      const b = this.player.bomb;
       for (const e of this.ecl.enemies) {
         if (!e.active) continue;
-        if (this.player.bomb.teamId === 1 && !this.player.bomb.isYoukai) {
-          if (Math.abs(e.x - px) < 95 && e.y < py + 20) {
-            this.ecl.damageEnemy(e, dmg * 1.45, eclCtx);
+        if (b.teamId === 1 && !b.isYoukai) {
+          // Marisa Master Spark: vertical beam column above player
+          if (Math.abs(e.x - px) < 100 && e.y < py + 20) {
+            this.ecl.damageEnemy(e, dmg * 1.45, eclCtx, true);
+          }
+        } else if (b.teamId === 0 && b.isYoukai) {
+          // Yukari Quadruple Barrier: expanding ring border around player
+          const ringR = 40 + (b.timer / b.maxTimer) * 230;
+          const dist = Math.hypot(e.x - px, e.y - py);
+          if (Math.abs(dist - ringR) < 75 || dist < 90) {
+            this.ecl.damageEnemy(e, dmg * 1.25, eclCtx, true);
+          }
+        } else if (b.teamId === 2 && b.isYoukai) {
+          // Remilia Scarlet Meister: enhanced shooting deals the primary damage, light aura nearby
+          if (Math.hypot(e.x - px, e.y - py) < 140) {
+            this.ecl.damageEnemy(e, dmg * 0.6, eclCtx, true);
           }
         } else {
-          this.ecl.damageEnemy(e, dmg, eclCtx);
+          this.ecl.damageEnemy(e, dmg, eclCtx, true);
         }
       }
     }
 
-    // C. Enemy Bullets vs Player Hitbox & Grazebox
+    // C. Enemy Bullets vs Player Square Hitbox (1.65 / 2.0) & Grazebox
     const canBeHit = this.player.invulnTimer === 0 && this.player.respawnTimer === 0 && this.player.deathbombTimer === 0;
     for (let i = 0; i < this.bullets.bullets.length; i++) {
       const b = this.bullets.bullets[i];
-      if (!b.active || b.delay > 0) continue;
-      const dx = b.x - px;
-      const dy = b.y - py;
-      const d2 = dx * dx + dy * dy;
+      if (!b.active || b.delay > 0 || b.intangible) continue;
+      const dx = Math.abs(b.x - px);
+      const dy = Math.abs(b.y - py);
 
-      const hr = hitR + b.radius;
-      if (canBeHit && d2 < hr * hr) {
+      // Authentic TH08 square hitbox check!
+      const hBox = hitHalf + b.radius;
+      if (canBeHit && dx < hBox && dy < hBox) {
         b.active = false;
         this.handlePlayerHit(eclCtx);
         break;
@@ -438,22 +502,30 @@ export class GameEngine {
 
       if (!b.grazed && this.player.respawnTimer === 0) {
         const gr = grazeR + b.radius;
-        if (d2 < gr * gr) {
+        if (dx * dx + dy * dy < gr * gr) {
           b.grazed = true;
           this.player.graze++;
           this.player.score += 500;
           this.audio.playSfx('se_graze', 0.45, 45);
           this.bullets.spawnBurst(px, py, '#e9d5ff', 3);
-          // Authentic TH08: Grazing as Youkai shifts gauge toward Youkai & awards Time Orbs at Youkai Max!
           if (isYoukai) {
             this.gauge.shiftToward(true, 1.4);
-            if (this.gauge.isYoukaiMax) this.gauge.addTimeOrb(1);
+            if (this.gauge.isYoukaiMax) {
+              // Authentic TH08: Youkai Full spell graze awards 3 Time Orbs (Pair / Solo Youmu) or 2 (Solo Youkai)!
+              const orbs = this.ecl.spell.active
+                ? this.soloMode === 'youkai'
+                  ? 2
+                  : 3
+                : 1;
+              this.gauge.addTimeOrb(orbs);
+              this.ecl.onTimeOrbCollected();
+            }
           }
         }
       }
     }
 
-    // D. Enemy Lasers vs Player
+    // D. Enemy Lasers vs Player (dynamic startOffset..curLength!)
     for (let i = 0; i < this.bullets.lasers.length; i++) {
       const l = this.bullets.lasers[i];
       if (!l.active || l.age < l.startDelay + 4 || l.age > l.startDelay + l.duration) continue;
@@ -462,10 +534,10 @@ export class GameEngine {
       const rx = px - l.x;
       const ry = py - l.y;
       const proj = rx * cos + ry * sin;
-      if (proj < 0 || proj > l.length) continue;
+      if (proj < l.startOffset || proj > l.startOffset + l.curLength) continue;
       const perp = Math.abs(-rx * sin + ry * cos);
       const halfW = l.width * 0.34;
-      if (canBeHit && perp < halfW + hitR) {
+      if (canBeHit && perp < halfW + hitHalf) {
         this.handlePlayerHit(eclCtx);
         break;
       }
@@ -476,20 +548,25 @@ export class GameEngine {
         this.audio.playSfx('se_graze', 0.4, 55);
         if (isYoukai) {
           this.gauge.shiftToward(true, 1.0);
-          if (this.gauge.isYoukaiMax) this.gauge.addTimeOrb(1);
+          if (this.gauge.isYoukaiMax) {
+            this.gauge.addTimeOrb(this.ecl.spell.active ? 2 : 1);
+            this.ecl.onTimeOrbCollected();
+          }
         }
       }
     }
 
-    // E. Enemy Body Contact vs Player (Authentic TH08 Rule: Youkai passes safely through Familiars; Human collides!)
+    // E. Enemy Body Contact vs Player:
+    // Authentic TH08: Youkai (with 8f delay) passes through Familiars safely, AND Reimu is innately immune to Familiar body contact!
     if (canBeHit) {
       for (const e of this.ecl.enemies) {
         if (!e.active || (e.flags & 0x0a) !== 0) continue;
-        if (e.isFamiliar && isYoukai) continue;
-        const dx = e.x - px;
-        const dy = e.y - py;
-        const r = Math.min(e.hitboxW, e.hitboxH) * 0.35 + hitR;
-        if (dx * dx + dy * dy < r * r) {
+        if (e.isFamiliar && (familiarYoukai || this.player.isReimuHuman)) continue;
+        const dx = Math.abs(e.x - px);
+        const dy = Math.abs(e.y - py);
+        const rx = e.hitboxW * 0.35 + hitHalf;
+        const ry = e.hitboxH * 0.35 + hitHalf;
+        if (dx < rx && dy < ry) {
           this.handlePlayerHit(eclCtx);
           break;
         }
@@ -512,46 +589,66 @@ export class GameEngine {
   private collectItem(kind: string, x: number, y: number): void {
     switch (kind) {
       case 'power': {
+        // Authentic TH08: Small Power = +1, reaching 128 Full Power cancels all non-protected bullets!
         const prevMax = this.player.power >= 128;
-        this.player.power = Math.min(128, this.player.power + 2);
+        this.player.power = Math.min(128, this.player.power + 1);
         this.player.score += prevMax ? 10000 : 100;
         this.audio.playSfx(this.player.power >= 128 && !prevMax ? 'se_powerup' : 'se_item00', 0.45, 35);
         if (this.player.power >= 128 && !prevMax) {
+          this.bullets.cancelBullets(true, undefined, undefined, undefined, 'star', false);
           this.bullets.spawnFloatingText(x, y, 'FULL POWER!!', '#fde047');
         }
         break;
       }
       case 'big_power': {
-        this.player.power = Math.min(128, this.player.power + 10);
+        // Authentic TH08: Big Power = +8, reaching 128 Full Power cancels bullets!
+        const prevMax = this.player.power >= 128;
+        this.player.power = Math.min(128, this.player.power + 8);
         this.player.score += 1000;
         this.audio.playSfx('se_powerup', 0.65, 50);
+        if (this.player.power >= 128 && !prevMax) {
+          this.bullets.cancelBullets(true, undefined, undefined, undefined, 'star', false);
+          this.bullets.spawnFloatingText(x, y, 'FULL POWER!!', '#fde047');
+        }
         break;
       }
       case 'full_power': {
+        const prevMax = this.player.power >= 128;
         this.player.power = 128;
         this.player.score += 10000;
         this.audio.playSfx('se_powerup', 0.8, 60);
+        if (!prevMax) this.bullets.cancelBullets(true, undefined, undefined, undefined, 'star', false);
         this.bullets.spawnFloatingText(x, y, 'FULL POWER!!', '#fde047');
         break;
       }
       case 'point': {
+        // Authentic TH08 Point Item Formula:
+        // Base = 60k / 100k / 200k / 300k / 300k + floor(timeOrbs/2)*10, x2 at Human Max, ~50% just below PoC!
         this.player.pointItems++;
-        const high = this.player.y <= POC_Y;
-        const baseByDiff = [50000, 100000, 150000, 200000, 200000][this.diff] ?? 100000;
-        const maxVal = baseByDiff + this.gauge.timeOrbs * 10;
+        const poc = this.player.pocY;
+        const high = this.player.y <= poc;
+        const baseByDiff = [60000, 100000, 200000, 300000, 300000][this.diff] ?? 100000;
+        const rawMax = baseByDiff + Math.floor(this.gauge.timeOrbs / 2) * 10;
+        const maxVal = this.gauge.isHumanMax ? rawMax * 2 : rawMax;
         const val = high
           ? maxVal
-          : Math.floor((maxVal * Math.max(0.25, 1 - (this.player.y - POC_Y) / 420)) / 10) * 10;
+          : Math.floor((maxVal * 0.52 * Math.max(0.25, 1 - (this.player.y - poc) / (FIELD_H - poc))) / 10) * 10;
         this.player.score += val;
         this.audio.playSfx('se_item00', 0.45, 35);
         this.bullets.spawnFloatingText(x, y, String(val), high ? '#fde047' : '#93c5fd');
-        // Authentic TH08 1UP Extend thresholds (Story: 50/125/200/300/450, Extra: 200/500)
+        // Authentic TH08 1UP Extend thresholds (Story: 100/250/500/800/1100, Extra: 200/666; at 8 lives -> +1 Bomb!)
         const extendsArr = this.mode === 'extra' ? this.extraExtendPoints : this.storyExtendPoints;
         if (this.extendIndex < extendsArr.length && this.player.pointItems >= extendsArr[this.extendIndex]) {
           this.extendIndex++;
-          this.player.lives = Math.min(8, this.player.lives + 1);
-          this.audio.playSfx('se_extend', 0.95, 100);
-          this.bullets.spawnFloatingText(this.player.x, this.player.y - 24, 'EXTEND!!', '#f472b6');
+          if (this.player.lives >= 8) {
+            this.player.bombs = Math.min(8, this.player.bombs + 1);
+            this.audio.playSfx('se_item01', 0.85, 80);
+            this.bullets.spawnFloatingText(this.player.x, this.player.y - 24, 'SPELL +1', '#86efac');
+          } else {
+            this.player.lives++;
+            this.audio.playSfx('se_extend', 0.95, 100);
+            this.bullets.spawnFloatingText(this.player.x, this.player.y - 24, 'EXTEND!!', '#f472b6');
+          }
         }
         break;
       }
@@ -562,19 +659,31 @@ export class GameEngine {
         break;
       }
       case 'one_up': {
-        this.player.lives = Math.min(8, this.player.lives + 1);
-        this.audio.playSfx('se_extend', 0.95, 100);
-        this.bullets.spawnFloatingText(x, y, '1UP!!', '#f472b6');
+        if (this.player.lives >= 8) {
+          this.player.bombs = Math.min(8, this.player.bombs + 1);
+          this.audio.playSfx('se_item01', 0.85, 80);
+          this.bullets.spawnFloatingText(x, y, 'SPELL +1', '#86efac');
+        } else {
+          this.player.lives++;
+          this.audio.playSfx('se_extend', 0.95, 100);
+          this.bullets.spawnFloatingText(x, y, '1UP!!', '#f472b6');
+        }
         break;
       }
       case 'star': {
-        this.player.score += 1500;
+        // Authentic TH08 Star Item: 300 + floor(graze/40)*10 (100 during bomb!)
+        const starVal = this.player.bomb.active ? 100 : 300 + Math.floor(this.player.graze / 40) * 10;
+        this.player.score += starVal;
         this.audio.playSfx('se_item00', 0.2, 55);
         break;
       }
       case 'time_orb': {
+        // Authentic TH08 Time Orb: max(100, floor(pointItems/2)*10) (100 during bomb!), nudges gauge & restores spell bonus!
         this.gauge.addTimeOrb(1);
-        this.player.score += 2000;
+        this.gauge.onTimeOrbPickup(this.player.isYoukaiActive);
+        this.ecl.onTimeOrbCollected();
+        const orbVal = this.player.bomb.active ? 100 : Math.max(100, Math.floor(this.player.pointItems / 2) * 10);
+        this.player.score += orbVal;
         this.audio.playSfx('se_item00', 0.3, 40);
         break;
       }
@@ -595,13 +704,18 @@ export class GameEngine {
   }
 
   private beginStageClear(): void {
-    this.bullets.cancelBullets(true);
+    this.bullets.cancelBullets(true, undefined, undefined, undefined, 'star', true);
     this.bullets.collectAllItems();
     const res = this.gauge.onStageClear();
+    // Authentic TH08 Ghost Team (teamId === 3): restores +1 Bomb on stage clear if < 3!
+    if (this.teamId === 3 && this.player.bombs < 3) {
+      this.player.bombs++;
+    }
+    const diffMul = [0.5, 1.0, 1.2, 1.5, 2.0][this.diff] ?? 1.0;
     const clearBonus = this.stage.index * 1000000;
-    const pointValue = this.player.pointItems * 10000;
+    const pointValue = this.player.pointItems * 10000 + this.player.graze * 500;
     const timeBonus = this.gauge.stageTimeOrbs * 1000;
-    const totalAdded = clearBonus + pointValue + timeBonus;
+    const totalAdded = Math.floor(((clearBonus + pointValue + timeBonus) * diffMul) / 10) * 10;
     this.player.score += totalAdded;
     this.audio.playSfx('se_bonus2', 0.9, 100);
     this.updateHighScore();
@@ -704,9 +818,10 @@ export class GameEngine {
   }
 
   private updateGameOver(input: InputManager): void {
+    // Authentic TH08: Extra and Stage 6B forbid continuing!
     const canContinue =
       this.mode === 'spell' ||
-      (!this.dawnGameOver && this.mode !== 'extra' && this.gauge.nightMinutes + 30 < 29 * 60);
+      (!this.dawnGameOver && this.mode !== 'extra' && this.stage.key !== '6b' && this.gauge.nightMinutes + 30 < 29 * 60);
     if (!canContinue) {
       this.gameOverCursor = 1;
     } else if (input.menuRepeat('up') || input.menuRepeat('down')) {
@@ -743,7 +858,7 @@ export class GameEngine {
   }
 
   private updateHighScore(): void {
-    const k = `${this.teamId}_${this.diff}`;
+    const k = `${this.teamId}_${this.soloMode}_${this.diff}`;
     const prev = this.save.highScores[k] ?? 0;
     if (this.player.score > prev) {
       this.save.highScores[k] = this.player.score;
@@ -751,7 +866,7 @@ export class GameEngine {
   }
 
   getHighScore(): number {
-    const k = `${this.teamId}_${this.diff}`;
+    const k = `${this.teamId}_${this.soloMode}_${this.diff}`;
     return Math.max(this.player.score, this.save.highScores[k] ?? 1000000);
   }
 
@@ -992,12 +1107,12 @@ export class GameEngine {
       ctx.fillRect(mid, gy + 2, w, gh - 4);
     }
 
-    // Center tick & +/-80% threshold ticks
+    // Center tick & dynamic Human/Youkai Full (逢魔) threshold ticks (e.g. -30% for Ghost/Youmu!)
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(mid - 0.5, gy + 1, 1, gh - 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillRect(mid - half * 0.8, gy + 1, 1, gh - 2);
-    ctx.fillRect(mid + half * 0.8, gy + 1, 1, gh - 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(mid + half * (this.gauge.humanMaxThreshold / 100), gy + 1, 1, gh - 2);
+    ctx.fillRect(mid + half * (this.gauge.youkaiMaxThreshold / 100), gy + 1, 1, gh - 2);
 
     ctx.font = 'bold 10px "PingFang SC", "Microsoft YaHei", monospace';
     ctx.fillStyle = this.gauge.value < 0 ? '#7dd3fc' : this.gauge.value > 0 ? '#f0abfc' : '#e2e8f0';
@@ -1135,7 +1250,7 @@ export class GameEngine {
     } else if (this.subState === 'game_over') {
       const canContinue =
         this.mode === 'spell' ||
-        (!this.dawnGameOver && this.mode !== 'extra' && this.gauge.nightMinutes + 30 < 29 * 60);
+        (!this.dawnGameOver && this.mode !== 'extra' && this.stage.key !== '6b' && this.gauge.nightMinutes + 30 < 29 * 60);
       ctx.font = 'bold 22px "PingFang SC", "Microsoft YaHei", serif';
       ctx.fillStyle = this.dawnGameOver ? '#fde68a' : '#f87171';
       ctx.fillText(

@@ -121,8 +121,8 @@ export const TEAMS: TeamInfo[] = [
     youkaiFaceAnm: 'face_yk00',
     humanSpeed: 4.0,
     youkaiSpeed: 2.0,
-    hitboxRadius: 2.0,
-    grazeRadius: 24,
+    hitboxRadius: 1.65,
+    grazeRadius: 20,
     deathbombFrames: 18,
     humanBombName: '灵符「梦想妙珠」',
     youkaiBombName: '境符「四重结界」',
@@ -149,8 +149,8 @@ export const TEAMS: TeamInfo[] = [
     youkaiFaceAnm: 'face_al00',
     humanSpeed: 5.0,
     youkaiSpeed: 2.2,
-    hitboxRadius: 3.0,
-    grazeRadius: 24,
+    hitboxRadius: 2.0,
+    grazeRadius: 20,
     deathbombFrames: 10,
     humanBombName: '恋符「极限火花」',
     youkaiBombName: '魔符「狡猾的献祭」',
@@ -177,8 +177,8 @@ export const TEAMS: TeamInfo[] = [
     youkaiFaceAnm: 'face_rs00',
     humanSpeed: 4.0,
     youkaiSpeed: 2.3,
-    hitboxRadius: 3.0,
-    grazeRadius: 24,
+    hitboxRadius: 2.0,
+    grazeRadius: 28,
     deathbombFrames: 10,
     humanBombName: '幻符「杀人玩偶」',
     youkaiBombName: '红符「不夜城红色」',
@@ -205,8 +205,8 @@ export const TEAMS: TeamInfo[] = [
     youkaiFaceAnm: 'face_yy00',
     humanSpeed: 5.0,
     youkaiSpeed: 1.9,
-    hitboxRadius: 3.0,
-    grazeRadius: 24,
+    hitboxRadius: 2.0,
+    grazeRadius: 20,
     deathbombFrames: 12,
     humanBombName: '人符「现世斩」',
     youkaiBombName: '死符「醉生梦死」',
@@ -231,6 +231,7 @@ export interface StageConfig {
   stdFile: string;
   bgAnm: string;
   enmAnm: string;
+  bossSpriteBase?: number;
   bossFaceAnm: string;
   bossNameJa: string;
   bossNameEn: string;
@@ -260,7 +261,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_00',
     bossBgm: 'th08_03',
     msgPrefix: 'msg1',
-    timeQuota: [100, 200, 250, 300, 300],
+    timeQuota: [150, 200, 250, 300, 300],
     skyColorTop: '#030815',
     skyColorBot: '#091f28',
     fogColor: '#061522',
@@ -281,7 +282,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_04',
     bossBgm: 'th08_05',
     msgPrefix: 'msg2',
-    timeQuota: [250, 400, 500, 600, 600],
+    timeQuota: [400, 500, 600, 700, 700],
     skyColorTop: '#0d0418',
     skyColorBot: '#210b2e',
     fogColor: '#160722',
@@ -302,7 +303,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_06',
     bossBgm: 'th08_07',
     msgPrefix: 'msg3',
-    timeQuota: [400, 650, 800, 950, 950],
+    timeQuota: [700, 900, 1100, 1300, 1300],
     skyColorTop: '#061028',
     skyColorBot: '#102446',
     fogColor: '#0a1834',
@@ -323,7 +324,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_08',
     bossBgm: 'th08_09',
     msgPrefix: 'msg4a',
-    timeQuota: [600, 900, 1100, 1300, 1300],
+    timeQuota: [9999, 9999, 9999, 9999, 9999],
     skyColorTop: '#160712',
     skyColorBot: '#340d1d',
     fogColor: '#220814',
@@ -344,7 +345,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_08',
     bossBgm: 'th08_10',
     msgPrefix: 'msg4b',
-    timeQuota: [600, 900, 1100, 1300, 1300],
+    timeQuota: [7500, 8500, 8500, 8500, 8500],
     skyColorTop: '#09091e',
     skyColorBot: '#1d1c48',
     fogColor: '#121230',
@@ -365,7 +366,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_11',
     bossBgm: 'th08_12',
     msgPrefix: 'msg5',
-    timeQuota: [750, 1100, 1350, 1600, 1600],
+    timeQuota: [1100, 1300, 1500, 1700, 1700],
     skyColorTop: '#1c0518',
     skyColorBot: '#3a0c2a',
     fogColor: '#28071f',
@@ -386,7 +387,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_13',
     bossBgm: 'th08_14',
     msgPrefix: 'msg6',
-    timeQuota: [900, 1300, 1600, 2000, 2000],
+    timeQuota: [0, 0, 0, 0, 0],
     skyColorTop: '#040618',
     skyColorBot: '#111b44',
     fogColor: '#090f2c',
@@ -407,7 +408,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_13',
     bossBgm: 'th08_15',
     msgPrefix: 'msg7',
-    timeQuota: [900, 1300, 1600, 2000, 2000],
+    timeQuota: [0, 0, 0, 0, 0],
     skyColorTop: '#08041c',
     skyColorBot: '#210e42',
     fogColor: '#13082e',
@@ -428,7 +429,7 @@ export const STAGES: StageConfig[] = [
     stageBgm: 'th08_18',
     bossBgm: 'th08_19',
     msgPrefix: 'msg8',
-    timeQuota: [1500, 1500, 1500, 1500, 1500],
+    timeQuota: [10, 10, 10, 10, 10],
     skyColorTop: '#160406',
     skyColorBot: '#380a0d',
     fogColor: '#250608',
@@ -479,11 +480,13 @@ export interface SpellCardMeta {
   name: string;
   diffMask?: number;
   diff?: Difficulty;
+  hp?: number;
 }
 
 export interface LastWordStageOverride {
   bossName: string;
   enmAnm: string;
+  bossSpriteBase: number;
   bossFaceAnm: string;
   bgm: string;
   stageKey: StageKey;
@@ -491,12 +494,12 @@ export interface LastWordStageOverride {
 
 // Boss sprite/portrait/BGM overrides for the 6 playable-character Last Words (IDs 216..221)
 export const LAST_WORD_OVERRIDES: Record<string, LastWordStageOverride> = {
-  ecldata_sk: { bossName: '十六夜 咲夜', enmAnm: 'player02', bossFaceAnm: 'face_sk00', bgm: 'th08_17', stageKey: 'ex' },
-  ecldata_ym: { bossName: '魂魄 妖梦', enmAnm: 'player03', bossFaceAnm: 'face_ym00', bgm: 'th08_17', stageKey: 'ex' },
-  ecldata_al: { bossName: '爱丽丝·玛格特罗依德', enmAnm: 'player01', bossFaceAnm: 'face_al00', bgm: 'th08_17', stageKey: 'ex' },
-  ecldata_rm: { bossName: '蕾米莉亚·斯卡蕾特', enmAnm: 'player02', bossFaceAnm: 'face_rs00', bgm: 'th08_17', stageKey: 'ex' },
-  ecldata_yy: { bossName: '西行寺 幽幽子', enmAnm: 'player03', bossFaceAnm: 'face_yy00', bgm: 'th08_17', stageKey: 'ex' },
-  ecldata_yk: { bossName: '八云 紫', enmAnm: 'player00', bossFaceAnm: 'face_yk00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_sk: { bossName: '十六夜 咲夜', enmAnm: 'player02', bossSpriteBase: 0, bossFaceAnm: 'face_sk00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_ym: { bossName: '魂魄 妖梦', enmAnm: 'player03', bossSpriteBase: 0, bossFaceAnm: 'face_ym00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_al: { bossName: '爱丽丝·玛格特罗依德', enmAnm: 'player01', bossSpriteBase: 11, bossFaceAnm: 'face_al00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_rm: { bossName: '蕾米莉亚·斯卡蕾特', enmAnm: 'player02', bossSpriteBase: 11, bossFaceAnm: 'face_rs00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_yy: { bossName: '西行寺 幽幽子', enmAnm: 'player03', bossSpriteBase: 8, bossFaceAnm: 'face_yy00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_yk: { bossName: '八云 紫', enmAnm: 'player00', bossSpriteBase: 11, bossFaceAnm: 'face_yk00', bgm: 'th08_17', stageKey: 'ex' },
 };
 
 export interface BgmTrackMeta {

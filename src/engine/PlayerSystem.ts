@@ -4,6 +4,7 @@ import {
   FIELD_CX,
   FIELD_H,
   FIELD_W,
+  POC_Y,
   TEAMS,
   type ShtCharData,
   type ShtDataMap,
@@ -31,6 +32,7 @@ export interface PlayerShot {
   homing: boolean;
   piercing: boolean;
   isLaser: boolean;
+  splashRadius: number;
   color: string;
   width: number;
   height: number;
@@ -55,6 +57,7 @@ export interface ActiveBomb {
 }
 
 export interface TargetableEnemy {
+  uid: number;
   active: boolean;
   x: number;
   y: number;
@@ -81,18 +84,22 @@ export class PlayerSystem {
 
   isFocused = false;
   wasFocused = false;
+  isShooting = false;
   swapAnimTimer = 0;
-  moveDir = 0; // -1 left, 0 neutral, 1 right
+  // Authentic TH08: 8-frame transition delay for Familiar interaction when switching Human <-> Youkai
+  private familiarYoukaiDelay = 0;
+  familiarYoukaiEffective = false;
+  moveDir = 0;
   animFrame = 0;
 
   invulnTimer = 0;
   respawnTimer = 0;
-  deathbombTimer = 0; // TH08 Last Spell / Deathbomb window!
+  deathbombTimer = 0;
   private shotTick = 0;
   private lastShotSfxTick = -10;
   private youmuAimAngle = -Math.PI / 2;
+  private ranLockedUid = -1;
 
-  // Familiar / Option positions (Ran lock-on, Alice dolls, Remilia fixed bats, Youmu trailing half-phantom, Yuyuko spirits)
   options: { x: number; y: number; fixed: boolean }[] = [
     { x: FIELD_CX - 28, y: FIELD_H - 72, fixed: false },
     { x: FIELD_CX + 28, y: FIELD_H - 72, fixed: false },
@@ -130,6 +137,7 @@ export class PlayerSystem {
         homing: false,
         piercing: false,
         isLaser: false,
+        splashRadius: 0,
         color: '#ff6666',
         width: 8,
         height: 20,
@@ -144,7 +152,6 @@ export class PlayerSystem {
     this.shtData = shtData;
   }
 
-  // True when currently acting as Youkai character (Focus in pair mode, or always in solo youkai mode)
   get isYoukaiActive(): boolean {
     if (this.soloMode === 'human') return false;
     if (this.soloMode === 'youkai') return true;
@@ -164,23 +171,39 @@ export class PlayerSystem {
     return this.shtData[key];
   }
 
-  get hitboxRadius(): number {
-    // Reimu/Yukari Border Team has slightly smaller authentic hitbox (2.0 vs 3.0)
-    return this.team.id === 0 ? 2.0 : (this.getActiveSht()?.hitbox ?? this.team.hitboxRadius);
+  // Authentic TH08 square hitbox half-side (1.65 Border Team, 2.0 others)
+  get hitboxHalfSize(): number {
+    return this.team.id === 0 ? 1.65 : 2.0;
   }
 
+  // Authentic TH08 graze radius (Scarlet Team has largest graze radius!)
   get grazeRadius(): number {
-    return this.getActiveSht()?.grazeRadius ?? this.team.grazeRadius;
+    return this.team.grazeRadius;
   }
 
-  // Authentic TH08 Marisa Human can auto-collect above PoC even when unfocused & below Full Power!
+  // Authentic TH08 PoC line height (Magic Team = 160, others = 128)
+  get pocY(): number {
+    return this.team.id === 1 ? 160 : POC_Y;
+  }
+
+  // Authentic TH08 Marisa Human can auto-collect above PoC even unfocused & below Full Power!
   get isMarisaHuman(): boolean {
     return this.team.id === 1 && !this.isYoukaiActive;
   }
 
-  // Authentic TH08 Sakuya Human gets a wider item pickup magnet!
+  // Authentic TH08 Reimu is innately immune to Familiar body collision!
+  get isReimuHuman(): boolean {
+    return this.team.id === 0 && !this.isYoukaiActive;
+  }
+
+  // Authentic TH08 Sakuya slows item falling speed!
+  get itemFallMultiplier(): number {
+    return this.team.id === 2 && !this.isYoukaiActive ? 0.62 : 1.0;
+  }
+
+  // Magic Team gets slightly wider item pickup radius
   get extraItemPullRadius(): number {
-    return this.team.id === 2 && !this.isYoukaiActive ? 42 : 0;
+    return this.team.id === 1 ? 20 : 0;
   }
 
   reset(
@@ -202,11 +225,15 @@ export class PlayerSystem {
     this.pointItems = 0;
     this.isFocused = false;
     this.wasFocused = false;
+    this.isShooting = false;
+    this.familiarYoukaiEffective = soloMode === 'youkai';
+    this.familiarYoukaiDelay = 0;
     this.invulnTimer = 120;
     this.respawnTimer = 0;
     this.deathbombTimer = 0;
     this.shotTick = 0;
     this.youmuAimAngle = -Math.PI / 2;
+    this.ranLockedUid = -1;
     this.bomb.active = false;
     this.clearShots();
     this.resetOptions();
@@ -218,6 +245,7 @@ export class PlayerSystem {
     this.invulnTimer = 90;
     this.deathbombTimer = 0;
     this.shotTick = 0;
+    this.ranLockedUid = -1;
     this.clearShots();
     this.resetOptions();
   }
@@ -242,47 +270,76 @@ export class PlayerSystem {
     return 0;
   }
 
-  triggerHit(audio: AudioEngine, bullets: BulletSystem): void {
+  // Authentic TH08 Dynamic Deathbomb Window Formula:
+  // 0 bombs -> 2f; >=1 bomb -> min(15, 6 * bombs + (quotaMet ? 7 : 0)), x2 during Spell Card, x1.8 floored for Border Team!
+  triggerHit(audio: AudioEngine, bullets: BulletSystem, spellActive: boolean, quotaMet: boolean): void {
     if (this.invulnTimer > 0 || this.respawnTimer > 0 || this.deathbombTimer > 0) return;
-    // Exact original TH08 deathbomb window from .sht (18f Border, 10f Magic/Scarlet, 12f Ghost)
-    const shtDb = this.getActiveSht()?.deathbomb ?? this.team.deathbombFrames;
-    this.deathbombTimer = shtDb;
+    let frames: number;
+    if (this.bombs <= 0) {
+      frames = 2;
+    } else {
+      frames = Math.min(15, 6 * this.bombs + (quotaMet ? 7 : 0));
+      if (spellActive) frames *= 2;
+      if (this.team.id === 0) frames = Math.floor(frames * 1.8);
+    }
+    this.deathbombTimer = Math.max(2, frames);
     audio.playSfx('se_pldead00', 0.9, 100);
     bullets.spawnBurst(this.x, this.y, '#ffffff', 16, true);
   }
 
-  activateBomb(isLastSpell: boolean, audio: AudioEngine, bullets: BulletSystem, gauge: GaugeSystem): boolean {
+  // Authentic TH08 Bomb & Last Spell activation:
+  // - Normal Bomb: 1 bomb, active character
+  // - Deathbomb Last Spell: 2 bombs (or 1 if only 1 left); in Pair mode cast by PARTNER (!isYoukaiActive), in Solo mode by self!
+  activateBomb(
+    isLastSpell: boolean,
+    audio: AudioEngine,
+    bullets: BulletSystem,
+    gauge: GaugeSystem,
+    forcePartner = false,
+  ): boolean {
     if (this.bomb.active) return false;
-    const cost = isLastSpell ? 2 : 1;
-    if (this.bombs < cost) return false;
+    const cost = isLastSpell ? Math.min(2, this.bombs) : 1;
+    if (this.bombs <= 0 || cost <= 0) return false;
 
-    const youkai = this.isYoukaiActive;
+    const casterIsYoukai = forcePartner && this.soloMode === 'pair' ? !this.isYoukaiActive : this.isYoukaiActive;
     this.bombs -= cost;
     this.deathbombTimer = 0;
-    this.invulnTimer = isLastSpell ? 240 : 185;
+
+    // Authentic TH08 per-character bomb & invuln durations (e.g., Marisa 350/380f!)
+    let dur = isLastSpell ? 220 : 175;
+    let inv = isLastSpell ? 260 : 210;
+    if (this.team.id === 1 && !casterIsYoukai) {
+      dur = isLastSpell ? 300 : 260;
+      inv = isLastSpell ? 380 : 350;
+    } else if (this.team.id === 3 && !casterIsYoukai) {
+      dur = isLastSpell ? 190 : 150;
+      inv = isLastSpell ? 240 : 200;
+    }
+
+    this.invulnTimer = inv;
     this.bomb.active = true;
     this.bomb.isLastSpell = isLastSpell;
-    this.bomb.isYoukai = youkai;
+    this.bomb.isYoukai = casterIsYoukai;
     this.bomb.teamId = this.team.id;
     this.bomb.spellName = isLastSpell
-      ? youkai
+      ? casterIsYoukai
         ? this.team.lastSpellYoukai
         : this.team.lastSpellHuman
-      : youkai
+      : casterIsYoukai
         ? this.team.youkaiBombName
         : this.team.humanBombName;
-    this.bomb.faceAnm = youkai ? this.team.youkaiFaceAnm : this.team.humanFaceAnm;
+    this.bomb.faceAnm = casterIsYoukai ? this.team.youkaiFaceAnm : this.team.humanFaceAnm;
     this.bomb.timer = 0;
-    this.bomb.maxTimer = isLastSpell ? 210 : 165;
+    this.bomb.maxTimer = dur;
     this.bomb.x = this.x;
     this.bomb.y = this.y;
 
-    // Authentic TH08: bombing shifts phantom gauge 30% toward the active character's side!
-    gauge.onBomb(youkai);
+    // Authentic TH08: bomb pushes gauge all the way to the caster's extreme!
+    gauge.onBomb(casterIsYoukai);
 
     audio.playSfx('se_cat00', 1.0, 100);
     audio.playSfx('se_nep00', 0.9, 100);
-    bullets.cancelBullets(true);
+    bullets.cancelBullets(true, undefined, undefined, undefined, 'star', false);
     bullets.collectAllItems();
     return true;
   }
@@ -301,33 +358,54 @@ export class PlayerSystem {
     if (this.invulnTimer > 0) this.invulnTimer--;
     if (this.swapAnimTimer > 0) this.swapAnimTimer--;
 
-    // Always keep focus state synced with Shift / mobile button even during deathbomb window
+    const prevYoukai = this.isYoukaiActive;
     this.wasFocused = this.isFocused;
     this.isFocused = input.isDown('focus');
+    const curYoukai = this.isYoukaiActive;
+
+    // Authentic TH08: 8-frame familiar transition delay when switching Human <-> Youkai
+    if (curYoukai !== prevYoukai) {
+      this.familiarYoukaiDelay = 8;
+      // Switching back to Youmu in Pair mode resets half-phantom forward (-PI/2)
+      if (this.team.id === 3 && !curYoukai && this.soloMode === 'pair') {
+        this.youmuAimAngle = -Math.PI / 2;
+      }
+    }
+    if (this.familiarYoukaiDelay > 0) {
+      this.familiarYoukaiDelay--;
+      if (this.familiarYoukaiDelay === 0) {
+        this.familiarYoukaiEffective = curYoukai;
+      }
+    } else {
+      this.familiarYoukaiEffective = curYoukai;
+    }
 
     // Handle Deathbomb / Last Spell window!
     if (this.deathbombTimer > 0) {
-      if (!bombBlocked && input.justPressed('bomb')) {
-        // Authentic TH08: Pair mode triggers 2-bomb Last Spell (fallback 1-bomb if only 1 left);
-        // Solo mode always triggers 1-bomb normal deathbomb!
-        if (this.soloMode === 'pair' && this.bombs >= 2) {
-          this.activateBomb(true, audio, bullets, gauge);
-          return;
-        } else if (this.bombs >= 1) {
-          this.activateBomb(false, audio, bullets, gauge);
-          return;
-        }
+      // Authentic TH08: deathbomb window drains 15 Time Orbs every frame!
+      gauge.onDeathbombTick();
+      if (!bombBlocked && input.justPressed('bomb') && this.bombs >= 1) {
+        // Authentic TH08: Deathbomb triggers Last Spell (partner in Pair mode, self in Solo mode; 2 bombs or 1 if only 1 left)!
+        this.activateBomb(true, audio, bullets, gauge, true);
+        return;
       }
       this.deathbombTimer--;
       if (this.deathbombTimer === 0) {
         // Confirmed miss!
+        const hadBombs = this.bombs > 0;
         this.lives--;
-        this.bombs = Math.max(this.bombs, 3);
+        // Authentic TH08: Miss resets bombs to 3 (Scarlet drops 1 extra bomb if dying with bombs -> 2 if carrying? No, TH08 drops bomb item / resets to 3!)
+        this.bombs = 3;
         this.power = Math.max(0, this.power - 16);
         gauge.onMiss();
-        bullets.cancelBullets(false, this.x, this.y, 175);
+        bullets.cancelBullets(false, this.x, this.y, 175, 'star', true);
+        // Authentic TH08: Miss drops 1 Big Power + 5 Small Power (and Scarlet drops 1 extra Bomb item if dying with bombs!)
+        bullets.spawnItem('big_power', this.x, this.y - 40);
         for (let k = 0; k < 5; k++) {
-          bullets.spawnItem(k === 0 ? 'big_power' : 'power', this.x + (k - 2) * 18, this.y - 36);
+          bullets.spawnItem('power', this.x + (k - 2) * 18, this.y - 30);
+        }
+        if (this.team.id === 2 && hadBombs) {
+          bullets.spawnItem('bomb', this.x, this.y - 54);
         }
         this.respawnTimer = 42;
         this.invulnTimer = 210;
@@ -344,13 +422,12 @@ export class PlayerSystem {
       return;
     }
 
-    // Focus / Youkai swap audio + ring (only play partner-swap sound in Pair mode!)
     if (this.isFocused !== this.wasFocused && this.soloMode === 'pair') {
       this.swapAnimTimer = 14;
       audio.playSfx(this.isFocused ? 'se_opshow' : 'se_ophide', 0.45, 80);
     }
 
-    // Movement (Keyboard/Gamepad + 1:1 Mobile Touch Drag!)
+    // Movement (Keyboard/Gamepad + 1:1 Mobile Touch Drag + Bomb speed modifiers!)
     let dx = 0;
     let dy = 0;
     if (input.isDown('left')) dx -= 1;
@@ -358,9 +435,16 @@ export class PlayerSystem {
     if (input.isDown('up')) dy -= 1;
     if (input.isDown('down')) dy += 1;
 
+    // Authentic TH08 bomb movement modifiers: Marisa slowed during Master Spark, Remilia accelerated during Scarlet Meister
+    let bombSpeedMul = 1.0;
+    if (this.bomb.active) {
+      if (this.bomb.teamId === 1 && !this.bomb.isYoukai) bombSpeedMul = 0.42;
+      else if (this.bomb.teamId === 2 && this.bomb.isYoukai) bombSpeedMul = 1.35;
+    }
+
     const touch = input.consumeTouchDelta();
     if (Math.abs(touch.dx) > 0.05 || Math.abs(touch.dy) > 0.05) {
-      const mul = this.isFocused ? 0.56 : 1.0;
+      const mul = (this.isFocused ? 0.56 : 1.0) * bombSpeedMul;
       this.x = Math.max(12, Math.min(FIELD_W - 12, this.x + touch.dx * mul));
       this.y = Math.max(18, Math.min(FIELD_H - 16, this.y + touch.dy * mul));
       dx = touch.dx < -0.6 ? -1 : touch.dx > 0.6 ? 1 : dx;
@@ -371,39 +455,34 @@ export class PlayerSystem {
     if ((dx !== 0 || dy !== 0) && Math.abs(touch.dx) <= 0.05 && Math.abs(touch.dy) <= 0.05) {
       const len = Math.hypot(dx, dy);
       const activeSht = this.getActiveSht();
-      const spd = this.isFocused
+      const baseSpd = this.isFocused
         ? (activeSht?.focusSpeed ?? this.team.youkaiSpeed)
         : (activeSht?.moveSpeed ?? this.team.humanSpeed);
+      const spd = baseSpd * bombSpeedMul;
       this.x += (dx / len) * spd;
       this.y += (dy / len) * spd;
       this.x = Math.max(12, Math.min(FIELD_W - 12, this.x));
       this.y = Math.max(18, Math.min(FIELD_H - 16, this.y));
     }
 
-    // Track Youmu half-phantom aim vector (trails opposite to movement when moving!)
-    if (this.team.id === 3 && !this.isYoukaiActive && (dx !== 0 || dy !== 0)) {
+    // Authentic TH08 Youmu half-phantom aiming:
+    // Unfocused movement swings half-phantom opposite movement; holding Focus (Solo Youmu) LOCKS current angle!
+    if (this.team.id === 3 && !this.isYoukaiActive && !this.isFocused && (dx !== 0 || dy !== 0)) {
       const targetAim = Math.atan2(-dy, -dx);
       let diff = targetAim - this.youmuAimAngle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.youmuAimAngle += diff * 0.16;
-    } else if (this.team.id === 3 && !this.isYoukaiActive && this.isFocused) {
-      // Focusing as Solo Youmu locks half-phantom forward (-PI/2)
-      let diff = -Math.PI / 2 - this.youmuAimAngle;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      this.youmuAimAngle += diff * 0.22;
     }
 
-    // Update familiar / option positions
     this.updateOptions(dx, dy, enemies);
 
-    // Bomb trigger (blocked during Boss Last Spell / Last Word!)
+    // Bomb trigger
     if (!dialogueActive && input.justPressed('bomb')) {
       if (bombBlocked) {
         audio.playSfx('se_invalid', 0.6, 80);
       } else if (this.bombs > 0 && !this.bomb.active) {
-        this.activateBomb(false, audio, bullets, gauge);
+        this.activateBomb(false, audio, bullets, gauge, false);
       }
     }
 
@@ -411,20 +490,25 @@ export class PlayerSystem {
     if (this.bomb.active) {
       this.bomb.timer++;
       if (this.bomb.timer % 5 === 0) {
-        bullets.cancelBullets(true);
+        bullets.cancelBullets(true, undefined, undefined, undefined, 'star', false);
       }
       if (this.bomb.timer >= this.bomb.maxTimer) {
         this.bomb.active = false;
       }
     }
 
-    // Shooting directly driven by authentic original .sht tables!
-    const shooting = input.isDown('shot') || input.autoShotEnabled;
-    if (!dialogueActive && shooting) {
+    // Shooting (Alice stops normal shooting during her doll-laser bomb; Remilia fires enhanced cross shots during hers!)
+    const aliceBombSilencesShot = this.bomb.active && this.bomb.teamId === 1 && this.bomb.isYoukai;
+    const shooting = (input.isDown('shot') || input.autoShotEnabled) && !aliceBombSilencesShot;
+    this.isShooting = !dialogueActive && shooting;
+    if (this.isShooting) {
       this.fireFromSht(audio, gauge);
       this.shotTick++;
     } else {
       this.shotTick = 0;
+      if (!dialogueActive) {
+        gauge.onCeasefireTick();
+      }
     }
 
     this.updateShots(enemies);
@@ -434,18 +518,32 @@ export class PlayerSystem {
     const count = Math.max(1, this.activeOptionCount);
     const youkai = this.isYoukaiActive;
 
-    // Yukari (team 0 youkai): Ran shikigami locks directly onto nearest enemy/boss!
+    // Authentic TH08 Yukari (Ran shikigami): locks onto an enemy within range and stays locked until it dies!
     let ranTarget: TargetableEnemy | null = null;
     if (this.team.id === 0 && youkai) {
-      let bestD2 = Infinity;
-      for (const e of enemies) {
-        if (!e.active || e.isFamiliar || (e.flags & 0x0d) !== 0) continue;
-        const d2 = (e.x - this.x) ** 2 + (e.y - this.y) ** 2;
-        if (d2 < bestD2) {
-          bestD2 = d2;
-          ranTarget = e;
+      if (this.ranLockedUid >= 0) {
+        for (const e of enemies) {
+          if (e.uid === this.ranLockedUid && e.active && !e.isFamiliar && (e.flags & 0x0d) === 0) {
+            ranTarget = e;
+            break;
+          }
         }
       }
+      if (!ranTarget) {
+        this.ranLockedUid = -1;
+        let bestD2 = 260 * 260;
+        for (const e of enemies) {
+          if (!e.active || e.isFamiliar || (e.flags & 0x0d) !== 0) continue;
+          const d2 = (e.x - this.x) ** 2 + (e.y - this.y) ** 2;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            ranTarget = e;
+          }
+        }
+        if (ranTarget) this.ranLockedUid = ranTarget.uid;
+      }
+    } else {
+      this.ranLockedUid = -1;
     }
 
     for (let i = 0; i < 4; i++) {
@@ -467,11 +565,9 @@ export class PlayerSystem {
       let tx = this.x;
       let ty = this.y;
       if (this.team.id === 0 && youkai && ranTarget && i === 0) {
-        // Ran locks onto the boss/enemy slightly below it
         tx = ranTarget.x;
         ty = Math.min(FIELD_H - 32, ranTarget.y + 38);
       } else if (this.team.id === 3 && !youkai) {
-        // Youmu half-phantom trails opposite movement direction
         const dist = 28 + i * 10;
         tx = this.x - Math.cos(this.youmuAimAngle) * dist * 0.45 - dx * 12;
         ty = this.y - Math.sin(this.youmuAimAngle) * dist * 0.45 - dy * 12;
@@ -490,6 +586,10 @@ export class PlayerSystem {
   }
 
   private selectShtTier(sht: ShtCharData): ShtPowerTier {
+    // Remilia special bomb tier (tier[6]) fires piercing cross shots during Scarlet Meister!
+    if (this.team.id === 2 && this.isYoukaiActive && this.bomb.active && sht.tiers.length > 6) {
+      return sht.tiers[6];
+    }
     for (const tier of sht.tiers) {
       if (this.power < tier.maxPower) {
         return tier;
@@ -516,24 +616,19 @@ export class PlayerSystem {
       firedAny = true;
       gaugeDeltaSum += sp.gs;
 
-      // Alice Shanghai Dolls (opt=1, st=5) fire from ALL active dolls (1..4) simultaneously!
+      // Authentic TH08 Alice (opt=1, st=5): single concentrated laser whose width & tick density scale with power!
       if (this.team.id === 1 && youkai && sp.opt === 1 && sp.st === 5) {
-        const dollCount = Math.max(1, this.activeOptionCount);
-        for (let d = 0; d < dollCount; d++) {
-          const o = this.options[d];
-          this.spawnFromSpec(sp, o.x + sp.ox, o.y + sp.oy - 10, sp.ang, youkai, true);
-        }
+        const laserW = 8 + optCount * 4;
+        this.spawnFromSpec(sp, this.x + sp.ox, this.y - 28, sp.ang, youkai, true, laserW);
         continue;
       }
 
-      // Standard player body (opt=0) or specific familiar slot (opt=1..4)
       let sx = this.x + sp.ox;
       let sy = this.y + sp.oy - 10;
       let ang = sp.ang;
 
       if (sp.opt > 0) {
         if (this.team.id === 3 && !youkai && sp.opt === 3) {
-          // Youmu half-phantom fires relative to its trailing aim angle!
           const o = this.options[0];
           sx = o.x + sp.ox;
           sy = o.y + sp.oy;
@@ -546,7 +641,7 @@ export class PlayerSystem {
         }
       }
 
-      this.spawnFromSpec(sp, sx, sy, ang, youkai, false);
+      this.spawnFromSpec(sp, sx, sy, ang, youkai, false, 0);
     }
 
     if (firedAny) {
@@ -555,11 +650,10 @@ export class PlayerSystem {
         this.lastShotSfxTick = this.shotTick;
       }
       if (gaugeDeltaSum !== 0) {
-        // Apply authentic TH08 .sht phantom gauge shift (scaled smoothly to match 60fps per-shot rate)
-        gauge.shiftByRaw(gaugeDeltaSum * 0.28, sht.maxGauge || 8000);
+        // Authentic TH08 .sht gauge shift per shot (out of maxGauge=8000 -> -100%..+100%)
+        gauge.shiftByRaw(gaugeDeltaSum * 0.5, sht.maxGauge || 8000);
       } else {
-        // Remilia / Yuyuko have gs=0 on some shots; gentle drift toward Youkai side
-        gauge.shiftToward(youkai, 0.14);
+        gauge.shiftToward(youkai, 0.16);
       }
     }
   }
@@ -571,6 +665,7 @@ export class PlayerSystem {
     ang: number,
     youkai: boolean,
     isAliceLaser: boolean,
+    aliceLaserW: number,
   ): void {
     const isHoming = sp.st === 1;
     const isMarisaMissile = sp.st === 3;
@@ -586,16 +681,17 @@ export class PlayerSystem {
       accel: isMarisaMissile ? 0.55 : 0,
       maxSpeed: isMarisaMissile ? 18 : Math.max(12, Math.abs(sp.spd)),
       angle: ang,
-      damage: isAliceLaser ? Math.round(sp.dmg * 1.35) : sp.dmg,
-      radius: Math.max(6, Math.min(18, (sp.hw + sp.hh) * 0.24)),
+      damage: sp.dmg,
+      radius: isAliceLaser ? aliceLaserW * 0.65 : Math.max(6, Math.min(18, (sp.hw + sp.hh) * 0.24)),
       homing: isHoming,
-      piercing: isAliceLaser,
+      piercing: isAliceLaser || (this.team.id === 2 && youkai && this.bomb.active),
       isLaser: isAliceLaser,
+      splashRadius: isMarisaMissile ? 52 : 0,
       color,
-      width: isAliceLaser ? 8 : Math.max(6, Math.min(18, sp.hw * 0.55)),
-      height: isAliceLaser ? 44 : Math.max(14, Math.min(34, sp.hh * 0.55)),
+      width: isAliceLaser ? aliceLaserW : Math.max(6, Math.min(18, sp.hw * 0.55)),
+      height: isAliceLaser ? 64 : Math.max(14, Math.min(34, sp.hh * 0.55)),
       isYoukaiShot: youkai,
-      maxAge: isAliceLaser ? 36 : 72,
+      maxAge: isAliceLaser ? 28 + this.activeOptionCount * 5 : 72,
       spriteAnm: spriteInfo?.anm,
       spriteId: spriteInfo?.id,
     });
@@ -640,6 +736,7 @@ export class PlayerSystem {
         s.homing = partial.homing ?? false;
         s.piercing = partial.piercing ?? false;
         s.isLaser = partial.isLaser ?? false;
+        s.splashRadius = partial.splashRadius ?? 0;
         s.color = partial.color ?? '#ff8888';
         s.width = partial.width ?? 10;
         s.height = partial.height ?? 22;
@@ -675,7 +772,6 @@ export class PlayerSystem {
         let bestD2 = 380 * 380;
         for (const e of enemies) {
           if (!e.active || (e.flags & 0x0d) !== 0) continue;
-          // Authentic TH08 rule: Youkai shots pass right through familiars!
           if (s.isYoukaiShot && e.isFamiliar) continue;
           const dx = e.x - s.x;
           const dy = e.y - s.y;
@@ -710,12 +806,10 @@ export class PlayerSystem {
   render(ctx: CanvasRenderingContext2D, sprites: SpriteRenderer, showHitboxAlways: boolean): void {
     const youkai = this.isYoukaiActive;
 
-    // 1. Active Bomb visual effect
     if (this.bomb.active) {
       this.renderBombEffect(ctx, sprites);
     }
 
-    // 2. Player shots
     for (let i = 0; i < MAX_PLAYER_SHOTS; i++) {
       const s = this.shots[i];
       if (!s.active) continue;
@@ -744,7 +838,6 @@ export class PlayerSystem {
 
     if (this.respawnTimer > 0 && Math.floor(this.respawnTimer / 3) % 2 === 0) return;
 
-    // 3. Familiar / Option orbs
     const optCount = this.activeOptionCount;
     for (let i = 0; i < optCount; i++) {
       const o = this.options[i];
@@ -763,7 +856,6 @@ export class PlayerSystem {
       ctx.restore();
     }
 
-    // 4. Character sprite from original player00..03.anm!
     const blink = this.invulnTimer > 0 && Math.floor(this.invulnTimer / 3) % 2 === 0;
     const baseCycle = Math.floor(this.animFrame / 6) % 4;
     let spriteId = baseCycle;
@@ -797,7 +889,6 @@ export class PlayerSystem {
       scaleX: flipX ? -1 : 1,
     });
 
-    // Swap ring flash (Pair mode)
     if (this.swapAnimTimer > 0) {
       const p = 1 - this.swapAnimTimer / 14;
       ctx.save();
@@ -811,7 +902,6 @@ export class PlayerSystem {
       ctx.restore();
     }
 
-    // 5. Focused Hitbox crystal (original TH08 glowing rotating hitbox!)
     if (this.isFocused || showHitboxAlways) {
       ctx.save();
       ctx.translate(this.x, this.y);
@@ -826,7 +916,7 @@ export class PlayerSystem {
       ctx.fillStyle = '#ffffff';
       ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.arc(0, 0, this.hitboxRadius + 1.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, this.hitboxHalfSize + 1.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ff2244';
       ctx.lineWidth = 1.6;
