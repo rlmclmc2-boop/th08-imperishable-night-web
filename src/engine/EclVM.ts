@@ -34,7 +34,9 @@ export interface EclEnemy {
   uid: number;
   active: boolean;
   isBoss: boolean;
+  isBossEntity: boolean;
   bossSlot: number;
+  bossTimer: number;
   isFamiliar: boolean;
   ownerBossUid: number;
   x: number;
@@ -76,9 +78,12 @@ export interface EclEnemy {
   maxLife: number;
   lifeThreshold: number;
   lifeThresholdSub: number;
+  lifeThresholds: ({ hp: number; sub: number } | null)[];
   timerThreshold: number;
   timerThresholdSub: number;
   interruptSub: number;
+  // Registered event interrupts from op 126 valSet(subId, eventSlot) -> triggered by tl op 8 runEvent!
+  eventSubs: Record<number, number>;
   invuln: number;
   flags: number;
   dropItem: number;
@@ -90,13 +95,11 @@ export interface EclEnemy {
   anmScript: number;
   bossLivesRemaining: number;
 
-  // VM Registers
   regsI: Int32Array;
   regsF: Float64Array;
   mainThread: EclThread;
   asyncThreads: EclThread[];
 
-  // Bullet state + 6 independent TH08 etEx slots!
   bulletCfg: BulletEmitterConfig;
   exSlots: (ExSlotConfig | null)[];
   autoFireInterval: number;
@@ -126,7 +129,8 @@ export interface EclContext {
   playerX: number;
   playerY: number;
   playerIsYoukai: boolean;
-  isDialogueActive: boolean;
+  timeQuotaMet: boolean;
+  isDialogueActive: () => boolean;
   bullets: BulletSystem;
   audio: AudioEngine;
   onStartMsg: (entryId: number) => void;
@@ -142,16 +146,20 @@ export interface EclContext {
 interface TimelineRunner {
   id: number;
   active: boolean;
+  started: boolean;
   instrs: EclTimelineInstr[];
   cursor: number;
   time: number;
-  waitingEnemy: boolean;
+  waitingBossSlot: number; // -1 = not waiting, >=0 = waiting for bossSlot to die
   waitingMsg: boolean;
 }
 
 export class EclVM {
   private ecl: EclData | null = null;
   private timelines: TimelineRunner[] = [];
+  private bossSubSlotMap = new Map<number, number>();
+  private msgSignals = 0;
+
   enemies: EclEnemy[] = [];
   private nextUid = 1;
   stageFinished = false;
@@ -183,16 +191,30 @@ export class EclVM {
     this.nextUid = 1;
     this.stageFinished = false;
     this.stageTick = 0;
+    this.msgSignals = 0;
     this.spell = this.emptySpell();
     this.lastSpellMode = spellPracticeSub !== undefined;
+
+    // Pre-scan all subs to identify which ones call op 127 setBoss(slot >= 0)
+    // This eliminates the same-frame race between enmCreate(bossSub) and waitEnemy(slot)!
+    this.bossSubSlotMap.clear();
+    ecl.subs.forEach((sub, subIdx) => {
+      for (const ins of sub) {
+        if (ins.op === 127 && ins.t === 0 && Number(ins.a[0] ?? -1) >= 0) {
+          this.bossSubSlotMap.set(subIdx, Math.round(Number(ins.a[0])));
+          break;
+        }
+      }
+    });
 
     this.timelines = ecl.timelines.map((instrs, idx) => ({
       id: idx,
       active: spellPracticeSub === undefined && idx === 0,
+      started: spellPracticeSub === undefined && idx === 0,
       instrs,
       cursor: 0,
       time: 0,
-      waitingEnemy: false,
+      waitingBossSlot: -1,
       waitingMsg: false,
     }));
 
@@ -207,9 +229,21 @@ export class EclVM {
     }
   }
 
+  // Called by MsgSystem when msg op 6 / op 13(1) / op 0 signals Timeline to advance 1 waitMsg!
+  notifyMsgSignal(): void {
+    this.msgSignals++;
+  }
+
   getActiveBoss(): EclEnemy | null {
     for (const e of this.enemies) {
-      if (e.active && e.isBoss) return e;
+      if (e.active && e.bossSlot >= 0) return e;
+    }
+    return null;
+  }
+
+  getBossBySlot(slot: number): EclEnemy | null {
+    for (const e of this.enemies) {
+      if (e.active && (slot < 0 ? e.bossSlot >= 0 : e.bossSlot === slot)) return e;
     }
     return null;
   }
@@ -221,9 +255,20 @@ export class EclVM {
     }
   }
 
+  // Official TH08 stage clear when dialogue starts or a Boss enters!
+  clearStageForBossOrDialogue(ctx: EclContext, preserveBosses = true): void {
+    for (const e of this.enemies) {
+      if (!e.active) continue;
+      if (preserveBosses && (e.isBoss || e.isBossEntity)) continue;
+      e.active = false;
+      ctx.bullets.spawnBurst(e.x, e.y, '#c4b5fd', 5);
+    }
+    ctx.bullets.cancelBullets(true);
+    ctx.bullets.collectAllItems();
+  }
+
   private matchesRank(mask: number, diff: Difficulty): boolean {
     if (mask === 0xff || mask === 0) return true;
-    // Extra (diff=4) matches all low-4 bits (or standard Extra scripts use 0xff / bit 0..3)
     const bit = diff === 4 ? 0x0f : 1 << diff;
     return (mask & bit) !== 0;
   }
@@ -231,6 +276,25 @@ export class EclVM {
   update(ctx: EclContext): void {
     if (!this.ecl) return;
     this.stageTick++;
+
+    // During active dialogue, pause spell countdown & combat attacks,
+    // ONLY letting Timeline respond to msgSignals (to fly Boss onto screen) and letting Boss finish fly-in movement!
+    if (ctx.isDialogueActive()) {
+      if (!this.lastSpellMode) {
+        for (const tl of this.timelines) {
+          if (tl.active && tl.id === 0) {
+            this.updateTimeline(tl, ctx);
+          }
+        }
+      }
+      // Only allow Boss entry fly-in / idle setup during dialogue (never fire bullets!)
+      // Use isBossEntity so midbosses that temporarily pulse op 127 [-1] -> [0] (Stages 2-4) finish setup!
+      for (const e of this.enemies) {
+        if (!e.active || (!e.isBoss && !e.isBossEntity)) continue;
+        this.updateEnemy(e, ctx, true);
+      }
+      return;
+    }
 
     if (this.spell.active) {
       if (this.spell.cutInTimer > 0) this.spell.cutInTimer--;
@@ -250,7 +314,7 @@ export class EclVM {
         anyActive = true;
         this.updateTimeline(tl, ctx);
       }
-      if (!anyActive && !this.stageFinished && !ctx.isDialogueActive && !this.getActiveBoss()) {
+      if (!anyActive && !this.stageFinished && !ctx.isDialogueActive() && !this.getActiveBoss()) {
         this.stageFinished = true;
         ctx.onMystiaBlindness(false);
         ctx.onStageFinished();
@@ -266,7 +330,7 @@ export class EclVM {
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.active) continue;
-      this.updateEnemy(e, ctx);
+      this.updateEnemy(e, ctx, false);
     }
 
     if (this.enemies.length > 128) {
@@ -275,27 +339,55 @@ export class EclVM {
   }
 
   private updateTimeline(tl: TimelineRunner, ctx: EclContext): void {
+    // 1. Waiting for dialogue signal / completion
     if (tl.waitingMsg) {
-      if (ctx.isDialogueActive) return;
-      tl.waitingMsg = false;
-    }
-    if (tl.waitingEnemy) {
-      if (this.getActiveBoss() !== null) return;
-      tl.waitingEnemy = false;
-    }
-
-    if (tl.cursor < tl.instrs.length && this.enemies.every((e) => !e.active)) {
-      const nextT = tl.instrs[tl.cursor].t;
-      if (nextT - tl.time > 140) {
-        tl.time = nextT - 60;
+      if (ctx.isDialogueActive()) {
+        if (this.msgSignals > 0) {
+          this.msgSignals--;
+          tl.waitingMsg = false;
+        } else {
+          return;
+        }
+      } else {
+        tl.waitingMsg = false;
+        this.msgSignals = 0;
       }
     }
 
-    tl.time++;
+    // 2. Waiting for a specific Boss slot to be defeated!
+    if (tl.waitingBossSlot >= 0) {
+      if (this.getBossBySlot(tl.waitingBossSlot) !== null) {
+        return;
+      }
+      tl.waitingBossSlot = -1;
+    }
+
+    // Do NOT advance secondary stage-fairy timelines while a Boss is active or during dialogue!
+    if (tl.id > 0 && (ctx.isDialogueActive() || this.getActiveBoss() !== null)) {
+      return;
+    }
+
+    // Fast-forward dead air when zero enemies are on screen (only outside dialogue)
+    if (!ctx.isDialogueActive() && tl.cursor < tl.instrs.length && this.enemies.every((e) => !e.active)) {
+      const nextT = tl.instrs[tl.cursor].t;
+      if (nextT >= 0 && nextT - tl.time > 140) {
+        tl.time = nextT - 55;
+      }
+    }
+
+    if (!ctx.isDialogueActive()) {
+      tl.time++;
+    }
+
     let guard = 0;
     while (tl.cursor < tl.instrs.length && guard < 40) {
       const ins = tl.instrs[tl.cursor];
-      if (ins.t >= 0 && ins.t > tl.time) break;
+      const dlgNow = ctx.isDialogueActive();
+      // During dialogue signal release, allow instructions within +1 frame of current time (e.g. Stage 1/5 waitMsg chains)
+      if (ins.t >= 0 && ins.t > tl.time + (dlgNow ? 1 : 0)) break;
+      if (dlgNow && ins.t > tl.time) {
+        tl.time = ins.t;
+      }
       tl.cursor++;
       guard++;
 
@@ -305,9 +397,28 @@ export class EclVM {
       switch (ins.op) {
         case 0:
         case 1:
-        case 15:
-          this.spawnEnemy(Number(a[0]), Number(a[1]), Number(a[2]), Number(a[3]), Number(a[4]), 0, Number(a[5] ?? 1000), false, -1);
+        case 15: {
+          const subId = Number(a[0]);
+          const isBossSpawn = this.bossSubSlotMap.has(subId);
+          if (isBossSpawn) {
+            this.clearStageForBossOrDialogue(ctx, true);
+          }
+          const created = this.spawnEnemy(
+            subId,
+            Number(a[1]),
+            Number(a[2]),
+            Number(a[3]),
+            Number(a[4]),
+            0,
+            Number(a[5] ?? 1000),
+            false,
+            -1,
+          );
+          if (created && created.isBoss) {
+            this.stepThread(created, created.mainThread, ctx, ctx.isDialogueActive());
+          }
           break;
+        }
         case 2:
         case 4: {
           const rx = Number(a[1]) + (Math.random() - 0.5) * 2 * Number(a[3] || 30);
@@ -320,40 +431,69 @@ export class EclVM {
           this.spawnEnemy(Number(a[0]), rx, Number(a[1]), Number(a[2]), Number(a[3]), 0, Number(a[4] ?? 1000), false, -1);
           break;
         }
-        case 6:
+        case 6: {
+          // readMsg(entryId): IMMEDIATELY clear all stage enemies & bullets, pause combat, start dialogue!
+          this.clearStageForBossOrDialogue(ctx, true);
+          this.msgSignals = 0;
           ctx.onStartMsg(Number(a[0] ?? 0));
           break;
-        case 7:
-          if (ctx.isDialogueActive) {
+        }
+        case 7: {
+          // waitMsg: live-check isDialogueActive() so waitMsg immediately after readMsg ALWAYS pauses!
+          if (ctx.isDialogueActive()) {
             tl.waitingMsg = true;
             return;
           }
           break;
-        case 8:
-          ctx.onTriggerBossBgm();
+        }
+        case 8: {
+          // Authentic TH08 tl op 8 runEvent(bossSlot, eventId, _):
+          // Wakes Boss `bossSlot` out of its dialogue idle loop into its registered op 126 eventSub!
+          const bossSlot = Math.round(Number(a[0] ?? 0));
+          const eventId = Math.round(Number(a[1] ?? 1));
+          const boss = this.getBossBySlot(bossSlot) ?? this.getActiveBoss();
+          if (!ctx.isDialogueActive()) {
+            ctx.onTriggerBossBgm();
+          }
+          if (boss) {
+            const targetSub = boss.eventSubs[eventId];
+            if (targetSub !== undefined && targetSub >= 0) {
+              delete boss.eventSubs[eventId];
+              this.transitionBossSub(boss, targetSub, ctx);
+            }
+          }
           break;
+        }
         case 9:
           ctx.bullets.collectAllItems();
           break;
-        case 10:
-          if (this.getActiveBoss() !== null) {
-            tl.waitingEnemy = true;
+        case 10: {
+          // waitEnemy(bossSlot): ALWAYS block timeline while that boss slot is alive!
+          const slot = Math.round(Number(a[0] ?? 0));
+          if (this.getBossBySlot(slot) !== null) {
+            tl.waitingBossSlot = slot;
             return;
           }
           break;
+        }
         case 11:
         case 12:
           this.spawnEnemy(Number(a[0]), Number(a[1]), Number(a[2]), Number(a[3]), Number(a[4]), Number(a[5] ?? 2), Number(a[6] ?? 1500), false, -1);
           break;
         case 13: {
-          const tid = Number(a[0] ?? 0);
-          if (this.timelines[tid]) this.timelines[tid].active = false;
+          // Pause secondary timeline ONLY (NEVER pause Timeline 0!)
+          const tid = Math.round(Number(a[0] ?? 0));
+          if (tid > 0 && this.timelines[tid]) {
+            this.timelines[tid].active = false;
+          }
           break;
         }
         case 14: {
-          const tid = Number(a[0] ?? 0);
-          if (this.timelines[tid]) {
+          // Activate secondary timeline ONLY once (NEVER reset Timeline 0 back to frame 0!)
+          const tid = Math.round(Number(a[0] ?? 0));
+          if (tid > 0 && tid !== tl.id && this.timelines[tid] && !this.timelines[tid].started) {
             this.timelines[tid].active = true;
+            this.timelines[tid].started = true;
             this.timelines[tid].time = 0;
             this.timelines[tid].cursor = 0;
           }
@@ -365,8 +505,41 @@ export class EclVM {
       }
     }
 
-    if (tl.cursor >= tl.instrs.length && !tl.waitingEnemy && !tl.waitingMsg) {
+    if (tl.cursor >= tl.instrs.length && tl.waitingBossSlot < 0 && !tl.waitingMsg) {
       tl.active = false;
+    }
+  }
+
+  private transitionBossSub(boss: EclEnemy, targetSub: number, ctx: EclContext): void {
+    if (!this.ecl || targetSub < 0 || targetSub >= this.ecl.subs.length) return;
+    this.killFamiliarsOf(boss.uid, ctx);
+    this.clearBossLasers(boss.uid, ctx);
+    ctx.bullets.cancelBullets(true);
+
+    boss.mainThread = { slot: -1, subId: targetSub, ip: 0, time: 0, wait: 0, callStack: [], active: true };
+    boss.bossTimer = 0;
+    boss.asyncThreads = [];
+    boss.exSlots = [null, null, null, null, null, null];
+    boss.autoFireInterval = 0;
+    boss.autoFireTimer = 0;
+    boss.noAutoFire = false;
+    boss.moveDuration = 0;
+    boss.circleActive = false;
+    boss.speed = 0;
+    boss.accel = 0;
+    boss.angleVel = 0;
+    boss.lifeThreshold = -1;
+    boss.lifeThresholdSub = -1;
+    boss.lifeThresholds = [];
+    boss.timerThreshold = -1;
+    boss.timerThresholdSub = -1;
+  }
+
+  private clearBossLasers(ownerUid: number, ctx: EclContext): void {
+    for (const l of ctx.bullets.lasers) {
+      if (l.active && (ownerUid < 0 || l.ownerId === ownerUid)) {
+        l.active = false;
+      }
     }
   }
 
@@ -387,8 +560,6 @@ export class EclVM {
     const regsI = new Int32Array(32);
     const regsF = new Float64Array(32);
 
-    // Authentic TH08 parent-to-child register inheritance!
-    // Copies parent's I0..I11 & F0..F9 AND maps parent's A..D -> ARG_A..D, R..N -> ARG_R..N
     if (parent) {
       regsI.set(parent.regsI.subarray(0, 12), 0);
       regsF.set(parent.regsF.subarray(0, 10), 0);
@@ -396,11 +567,16 @@ export class EclVM {
       regsF.set(parent.regsF.subarray(18, 22), 22);
     }
 
+    const preBossSlot = this.bossSubSlotMap.get(subId);
+    const isBoss = preBossSlot !== undefined;
+
     const e: EclEnemy = {
       uid: this.nextUid++,
       active: true,
-      isBoss: false,
-      bossSlot: -1,
+      isBoss,
+      isBossEntity: isBoss,
+      bossSlot: preBossSlot ?? -1,
+      bossTimer: 0,
       isFamiliar,
       ownerBossUid,
       x,
@@ -432,15 +608,17 @@ export class EclVM {
       limitTop: 24,
       limitRight: FIELD_W - 24,
       limitBottom: FIELD_H - 120,
-      hitboxW: isFamiliar ? 22 : 24,
-      hitboxH: isFamiliar ? 22 : 24,
+      hitboxW: isFamiliar ? 22 : isBoss ? 44 : 24,
+      hitboxH: isFamiliar ? 22 : isBoss ? 44 : 24,
       life: hp,
       maxLife: hp,
       lifeThreshold: -1,
       lifeThresholdSub: -1,
+      lifeThresholds: [],
       timerThreshold: -1,
       timerThresholdSub: -1,
       interruptSub: -1,
+      eventSubs: {},
       invuln: 0,
       flags: 0,
       dropItem,
@@ -448,7 +626,7 @@ export class EclVM {
       scoreValue: scoreValue || 1000,
       lastFrameDamage: 0,
       age: 0,
-      anmFile: 'enemy',
+      anmFile: isBoss ? 'stage' : 'enemy',
       anmScript: 0,
       bossLivesRemaining: 1,
       regsI,
@@ -481,21 +659,36 @@ export class EclVM {
   }
 
   damageEnemy(e: EclEnemy, dmg: number, ctx: EclContext): boolean {
-    if (!e.active || e.invuln > 0 || (e.flags & 0x04) !== 0) return false;
-    e.life -= dmg;
-    e.lastFrameDamage += dmg;
+    // Respect TH08 no-damage flags (bit 0 = no shot hitbox, bit 2 = phase/entry invuln, bit 3 = invisible/intangible)
+    // Note: bit 1 (0x02) is no-player-body-collision only, NOT shot immunity!
+    // op 160 (e.invuln) is authentic TH08 Spell Card Armor (~22% damage taken during opening seconds).
+    if (!e.active || (e.flags & 0x0d) !== 0 || ctx.isDialogueActive()) return false;
+    const effectiveDmg = e.invuln > 0 ? Math.max(1, dmg * 0.22) : dmg;
+    e.life -= effectiveDmg;
+    e.lastFrameDamage += effectiveDmg;
 
-    // Check life threshold interrupt (boss non-spell -> spell card transition!)
-    if (e.lifeThreshold >= 0 && e.life <= e.lifeThreshold && e.lifeThresholdSub >= 0) {
-      const targetSub = e.lifeThresholdSub;
+    // Check multi-slot op 133 lifeThreshold (pick highest HP threshold that has been crossed)
+    let triggeredSlot = -1;
+    let triggeredHp = -1;
+    let triggeredSub = -1;
+    for (let s = 0; s < e.lifeThresholds.length; s++) {
+      const th = e.lifeThresholds[s];
+      if (th && th.sub >= 0 && e.life <= th.hp && th.hp > triggeredHp) {
+        triggeredSlot = s;
+        triggeredHp = th.hp;
+        triggeredSub = th.sub;
+      }
+    }
+    if (triggeredSlot >= 0) {
+      e.lifeThresholds[triggeredSlot] = null;
       e.lifeThreshold = -1;
       e.lifeThresholdSub = -1;
-      this.handleBossPhaseInterrupt(e, targetSub, true, false, ctx);
+      this.handleBossPhaseInterrupt(e, triggeredSub, true, false, ctx);
       return false;
     }
 
     if (e.life <= 0) {
-      if (e.isBoss && e.interruptSub >= 0) {
+      if ((e.isBoss || e.isBossEntity) && e.interruptSub >= 0) {
         const nextSub = e.interruptSub;
         e.interruptSub = -1;
         this.handleBossPhaseInterrupt(e, nextSub, true, true, ctx);
@@ -520,6 +713,7 @@ export class EclVM {
       this.spell.active = false;
     }
     ctx.onMystiaBlindness(false);
+    this.clearBossLasers(e.uid, ctx);
     this.killFamiliarsOf(e.uid, ctx);
     ctx.bullets.cancelBullets(true);
     ctx.audio.playSfx('se_enep01', 0.95, 100);
@@ -534,14 +728,37 @@ export class EclVM {
     }
 
     if (this.ecl && targetSub >= 0 && targetSub < this.ecl.subs.length) {
+      // If a Non-Spell timed out into its Spell Card while a lifeThreshold was still uncrossed,
+      // clamp remaining HP down to that threshold so the Spell starts with its authentic HP segment!
+      if (!defeatedByDamage && !wasDeathInterrupt) {
+        let pendingThresholdHp = -1;
+        for (const th of e.lifeThresholds) {
+          if (th && th.sub === targetSub && th.hp > pendingThresholdHp) {
+            pendingThresholdHp = th.hp;
+          }
+        }
+        if (pendingThresholdHp > 0 && e.life > pendingThresholdHp) {
+          e.life = pendingThresholdHp;
+        }
+      }
       e.mainThread = { slot: -1, subId: targetSub, ip: 0, time: 0, wait: 0, callStack: [], active: true };
+      e.bossTimer = 0;
       e.asyncThreads = [];
+      e.exSlots = [null, null, null, null, null, null];
+      e.autoFireInterval = 0;
+      e.autoFireTimer = 0;
+      e.noAutoFire = false;
+      e.moveDuration = 0;
+      e.circleActive = false;
+      e.speed = 0;
+      e.accel = 0;
+      e.angleVel = 0;
       e.lifeThreshold = -1;
+      e.lifeThresholdSub = -1;
+      e.lifeThresholds = [];
       e.timerThreshold = -1;
       e.timerThresholdSub = -1;
-      e.exSlots = [null, null, null, null, null, null];
       if (wasDeathInterrupt || e.life <= 0) {
-        // Give safe default HP until next sub executes lifeSet (op 131)
         e.life = 1500;
         e.maxLife = 1500;
       }
@@ -552,16 +769,17 @@ export class EclVM {
 
   private killFamiliarsOf(bossUid: number, ctx: EclContext): void {
     for (const f of this.enemies) {
-      if (f.active && (f.isFamiliar || (bossUid >= 0 && f.ownerBossUid === bossUid && !f.isBoss))) {
+      if (f.active && !f.isBoss && (f.isFamiliar || bossUid < 0 || f.ownerBossUid === bossUid)) {
         f.active = false;
         ctx.bullets.spawnBurst(f.x, f.y, '#93c5fd', 8);
-        ctx.bullets.spawnItem('time_orb', f.x, f.y);
+        if (f.isFamiliar) ctx.bullets.spawnItem('time_orb', f.x, f.y);
       }
     }
   }
 
   private killEnemy(e: EclEnemy, byPlayer: boolean, ctx: EclContext): void {
     e.active = false;
+    this.clearBossLasers(e.uid, ctx);
     if (byPlayer) {
       ctx.audio.playSfx(e.isBoss ? 'se_enep01' : 'se_enep00', e.isBoss ? 1.0 : 0.45, 50);
       ctx.bullets.spawnBurst(e.x, e.y, e.isBoss ? '#f472b6' : '#a5b4fc', e.isBoss ? 36 : 10, e.isBoss);
@@ -611,32 +829,37 @@ export class EclVM {
     }
   }
 
-  private updateEnemy(e: EclEnemy, ctx: EclContext): void {
+  private updateEnemy(e: EclEnemy, ctx: EclContext, dialogueOnly: boolean): void {
     e.age++;
     e.lastFrameDamage = 0;
-    if (e.invuln > 0) e.invuln--;
+    if (!dialogueOnly) {
+      e.bossTimer++;
+      if (e.invuln > 0) e.invuln--;
+    }
 
-    if (e.timerThreshold >= 0 && e.mainThread.time >= e.timerThreshold && e.timerThresholdSub >= 0) {
+    if (!dialogueOnly && e.timerThreshold >= 0 && e.bossTimer >= e.timerThreshold && e.timerThresholdSub >= 0) {
       const targetSub = e.timerThresholdSub;
       e.timerThreshold = -1;
       e.timerThresholdSub = -1;
       this.handleBossPhaseInterrupt(e, targetSub, false, false, ctx);
     }
 
-    this.stepThread(e, e.mainThread, ctx);
+    this.stepThread(e, e.mainThread, ctx, dialogueOnly);
 
-    for (let i = e.asyncThreads.length - 1; i >= 0; i--) {
-      const th = e.asyncThreads[i];
-      if (!th.active) {
-        e.asyncThreads.splice(i, 1);
-        continue;
+    if (!dialogueOnly) {
+      for (let i = e.asyncThreads.length - 1; i >= 0; i--) {
+        const th = e.asyncThreads[i];
+        if (!th.active) {
+          e.asyncThreads.splice(i, 1);
+          continue;
+        }
+        this.stepThread(e, th, ctx, false);
       }
-      this.stepThread(e, th, ctx);
     }
 
     if (!e.active) return;
 
-    if (e.autoFireInterval > 0 && !e.noAutoFire) {
+    if (!dialogueOnly && e.autoFireInterval > 0 && !e.noAutoFire) {
       e.autoFireTimer--;
       if (e.autoFireTimer <= 0) {
         e.autoFireTimer = e.autoFireInterval;
@@ -688,23 +911,38 @@ export class EclVM {
     }
   }
 
-  private stepThread(e: EclEnemy, th: EclThread, ctx: EclContext): void {
+  private stepThread(e: EclEnemy, th: EclThread, ctx: EclContext, dialogueOnly: boolean): void {
     if (!this.ecl || !th.active) return;
     if (th.wait > 0) {
       th.wait--;
       return;
     }
 
-    const sub = this.ecl.subs[th.subId];
-    if (!sub) {
-      th.active = false;
-      return;
-    }
-
     let ops = 0;
-    while (th.ip < sub.length && ops < 64 && e.active && th.active) {
+    while (ops < 64 && e.active && th.active) {
+      // ALWAYS look up current sub inside the loop so op 52 (call) and op 53 (ret)
+      // immediately read from the target sub instead of stale instructions from the old sub!
+      const sub = this.ecl.subs[th.subId];
+      if (!sub) {
+        th.active = false;
+        return;
+      }
+      if (th.ip >= sub.length) {
+        if (th.callStack.length > 0) {
+          const ret = th.callStack.pop()!;
+          th.subId = ret.subId;
+          th.ip = ret.ip;
+          th.time = ret.time;
+          continue;
+        }
+        break;
+      }
       const ins = sub[th.ip];
       if (ins.t > th.time) break;
+      // During dialogue, never execute bullet/laser/familiar attack ops!
+      if (dialogueOnly && ((ins.op >= 90 && ins.op <= 121) || ins.op === 122)) {
+        break;
+      }
       th.ip++;
       ops++;
 
@@ -715,7 +953,8 @@ export class EclVM {
     }
 
     th.time++;
-    if (th.ip >= sub.length) {
+    const curSub = this.ecl.subs[th.subId];
+    if (!curSub || th.ip >= curSub.length) {
       if (th.callStack.length > 0) {
         const ret = th.callStack.pop()!;
         th.subId = ret.subId;
@@ -788,9 +1027,9 @@ export class EclVM {
       case 10093: return e.scoreValue;
       case 10096: return this.enemies.filter((x) => x.active && x.isFamiliar).length;
       case 10097: return ctx.playerIsYoukai ? 1 : 0;
-      case 10098: return 1;
+      case 10098: return ctx.timeQuotaMet ? 2 : 0; // TIME_THRES_MET: triggers Boss Last Spell if quota met!
       case 10099: return this.spell.failed ? 0 : 1;
-      case 10100: return this.spell.timerFrames;
+      case 10100: return e.timerThreshold > 0 ? Math.max(0, e.timerThreshold - e.bossTimer) : this.spell.timerFrames;
       default: return 0;
     }
   }
@@ -850,6 +1089,7 @@ export class EclVM {
             ctx.onSpellEnded({ ...this.spell }, false);
             this.spell.active = false;
           }
+          this.clearBossLasers(e.uid, ctx);
           e.active = false;
         } else {
           th.active = false;
@@ -970,7 +1210,6 @@ export class EclVM {
         e.anmScript = Math.max(0, Math.round(arg(0)));
         break;
 
-      // Movement (63..76) — corrected speed-to-distance scaling & circle initial angle!
       case 63:
         e.x = arg(0);
         e.y = arg(1);
@@ -993,7 +1232,7 @@ export class EclVM {
         e.moveDuration = 0;
         e.circleActive = false;
         break;
-      case 66: { // moveDirTime(dur, ease, angle, speedPerFrame)
+      case 66: {
         const dur = Math.max(1, Math.round(arg(0)));
         const ease = Math.round(arg(1));
         const ang = arg(2);
@@ -1010,7 +1249,7 @@ export class EclVM {
         break;
       }
       case 67:
-      case 178: { // moveRandTime(dur, ease, speedPerFrame)
+      case 178: {
         const dur = Math.max(1, Math.round(arg(0)));
         const ease = Math.round(arg(1));
         const spd = Math.abs(arg(2)) || 1.2;
@@ -1059,7 +1298,7 @@ export class EclVM {
         break;
       case 70: e.angleVel = arg(0); break;
       case 71: e.accel = arg(0); break;
-      case 72: // moveCircleAbs(dur, ox, oy, initAngle, angSpd, initRad, radVel)
+      case 72:
         e.circleActive = true;
         e.moveDuration = 0;
         e.circleTimer = Math.max(0, Math.round(arg(0)));
@@ -1070,7 +1309,7 @@ export class EclVM {
         e.circleRadius = Math.max(0, arg(5));
         e.circleRadiusVel = arg(6);
         break;
-      case 73: // moveCircle(dur, initAngle, angSpd, radVel)
+      case 73:
         e.circleActive = true;
         e.moveDuration = 0;
         e.circleTimer = Math.max(0, Math.round(arg(0)));
@@ -1081,7 +1320,7 @@ export class EclVM {
         e.circleRadius = 0;
         e.circleRadiusVel = arg(3);
         break;
-      case 74: // moveCircleChange(dur, angSpd, radVel)
+      case 74:
         e.circleActive = true;
         e.circleTimer = Math.max(0, Math.round(arg(0)));
         e.circleSpeed = arg(1);
@@ -1121,7 +1360,6 @@ export class EclVM {
         break;
       }
 
-      // Familiars & Child Enemies (90..95) WITH full parent register inheritance!
       case 90:
       case 91:
       case 92: {
@@ -1144,7 +1382,6 @@ export class EclVM {
         this.killFamiliarsOf(-1, ctx);
         break;
 
-      // Bullet patterns (96..104)
       case 96: case 97: case 98: case 99: case 100: case 101: case 102: case 103: case 104: {
         e.bulletCfg.mode = ins.op;
         e.bulletCfg.type = Math.round(arg(0));
@@ -1181,7 +1418,7 @@ export class EclVM {
         e.bulletCfg.offsetX = arg(0);
         e.bulletCfg.offsetY = arg(1);
         break;
-      case 111: { // Authentic 6-slot TH08 etEx(slot, flag, a, b, c, r, s)!!
+      case 111: {
         const slotIdx = Math.max(0, Math.min(5, Math.round(arg(0))));
         e.exSlots[slotIdx] = {
           flag: Math.round(arg(1)),
@@ -1200,7 +1437,6 @@ export class EclVM {
         e.bulletCfg.sfx = Math.round(arg(0));
         break;
 
-      // Lasers (114..121, 167) — fixed arg(6) length!
       case 114:
       case 115: {
         const color = Math.round(arg(1));
@@ -1248,7 +1484,6 @@ export class EclVM {
         break;
       }
 
-      // Spell Card Declaration (122) & End (123)
       case 122: {
         const spId = Math.round(Number(a[0] ?? 0));
         const spType = Math.round(Number(a[1] ?? 0));
@@ -1289,11 +1524,21 @@ export class EclVM {
         if (sid >= 0) ctx.audio.playSfxById(sid);
         break;
       }
+      case 126: {
+        // Authentic TH08 op 126 valSet(subId, eventId): registers Boss event interrupt for tl op 8 runEvent!
+        const subId = Math.round(arg(0));
+        const eventId = Math.round(arg(1));
+        e.eventSubs[eventId] = subId;
+        break;
+      }
       case 127: {
         const slot = Math.round(arg(0));
         e.isBoss = slot >= 0;
         e.bossSlot = slot;
-        if (e.isBoss) e.anmFile = 'stage';
+        if (slot >= 0) {
+          e.isBossEntity = true;
+          e.anmFile = 'stage';
+        }
         break;
       }
       case 130:
@@ -1306,13 +1551,20 @@ export class EclVM {
         break;
       }
       case 132:
-        e.mainThread.time = Math.round(arg(0));
+        e.bossTimer = Math.round(arg(0));
         break;
-      case 133: // FIXED! TH08 op 133 format is SSN: (slot, hp_threshold, sub_id)!
-        e.lifeThreshold = Math.round(arg(1));
-        e.lifeThresholdSub = Math.round(arg(2));
+      case 133: {
+        const slot = Math.max(0, Math.min(3, Math.round(arg(0))));
+        const hp = Math.round(arg(1));
+        const subId = Math.round(arg(2));
+        e.lifeThresholds[slot] = { hp, sub: subId };
+        if (slot === 0 || e.lifeThreshold < 0) {
+          e.lifeThreshold = hp;
+          e.lifeThresholdSub = subId;
+        }
         break;
-      case 134: { // timerThreshold(frames, sub_id)
+      }
+      case 134: {
         const frames = Math.round(arg(0));
         e.timerThreshold = frames > 0 && frames < 100000 ? frames : -1;
         e.timerThresholdSub = Math.round(arg(1));
@@ -1322,19 +1574,19 @@ export class EclVM {
         }
         break;
       }
-      case 135: { // callAsync(slot, sub_id) — replaces same slot cleanly!
+      case 135: {
         const slot = Math.round(arg(0));
         const subId = Math.round(arg(1));
         this.startAsyncThread(e, slot, subId);
         break;
       }
-      case 136: { // funcCall — Stage 2 Mystia Night Blindness (arg0=1 on, 0 off)!
+      case 136: {
         if (ctx.stage.key === '2') {
           ctx.onMystiaBlindness(Math.round(arg(0)) === 1);
         }
         break;
       }
-      case 137: { // funcSet — Stage 5 Reisen Lunatic Red Eyes illusion (arg0=13)!
+      case 137: {
         if (ctx.stage.key === '5' && Math.round(arg(0)) >= 0) {
           ctx.bullets.triggerReisenIllusion(85);
           ctx.audio.playSfx('se_kira00', 0.65, 100);
@@ -1383,7 +1635,6 @@ export class EclVM {
 
   private startAsyncThread(e: EclEnemy, slot: number, subId: number): void {
     if (!this.ecl) return;
-    // Remove existing thread in this slot
     const existingIdx = e.asyncThreads.findIndex((t) => t.slot === slot);
     if (existingIdx !== -1) e.asyncThreads.splice(existingIdx, 1);
     if (subId >= 0 && subId < this.ecl.subs.length) {
@@ -1407,7 +1658,6 @@ export class EclVM {
       const layerT = c2 > 1 ? layer / (c2 - 1) : 0;
       let spd = cfg.speed1 + (cfg.speed2 - cfg.speed1) * layerT;
       if (!Number.isFinite(spd)) spd = 2.0;
-      // Allow zero initial speed when etEx accel/turn will launch the bullet!
       const hasMotionEx = (cfg.flags & (16 | 32 | 64 | 128)) !== 0;
       if (!hasMotionEx && Math.abs(spd) < 0.25) spd = 1.8;
       spd = Math.max(hasMotionEx ? 0 : 0.45, Math.min(7.5, Math.abs(spd)));
@@ -1459,7 +1709,7 @@ export class EclVM {
   renderEnemies(ctx: CanvasRenderingContext2D, sprites: SpriteRenderer, stage: StageConfig): void {
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
-      if (!e.active) continue;
+      if (!e.active || (e.flags & 0x08) !== 0) continue;
 
       if (e.isFamiliar) {
         const rot = e.age * 0.08 * (e.uid % 2 === 0 ? 1 : -1);

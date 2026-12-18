@@ -218,8 +218,10 @@ export class GameEngine {
     // 5. Update Bullets, Lasers, Items, Particles
     this.bullets.update(this.player.x, this.player.y, this.player.isFocused);
 
-    // 6. Resolve Combat Collisions
-    this.resolveCollisions(eclCtx);
+    // 6. Resolve Combat Collisions (completely paused during dialogue so player is 100% safe!)
+    if (!this.msg.active) {
+      this.resolveCollisions(eclCtx);
+    }
 
     // 7. Update High Score
     this.updateHighScore();
@@ -232,14 +234,25 @@ export class GameEngine {
       playerX: this.player.x,
       playerY: this.player.y,
       playerIsYoukai: this.player.isFocused,
-      isDialogueActive: this.msg.active,
+      timeQuotaMet: this.gauge.stageTimeOrbs >= this.gauge.stageQuota,
+      isDialogueActive: () => this.msg.active,
       bullets: this.bullets,
       audio: this.audio,
       onStartMsg: (entryId: number) => {
         if (this.mode === 'spell') return;
-        this.msg.start(this.assets, this.stage, TEAMS[this.teamId], entryId, () => {
-          void this.audio.playBgm(this.stage.bossBgm);
-        });
+        this.player.clearShots();
+        this.msg.start(
+          this.assets,
+          this.stage,
+          TEAMS[this.teamId],
+          entryId,
+          () => {
+            void this.audio.playBgm(this.stage.bossBgm);
+          },
+          () => {
+            this.ecl.notifyMsgSignal();
+          },
+        );
       },
       onTriggerBossBgm: () => {
         void this.audio.playBgm(this.stage.bossBgm);
@@ -411,7 +424,7 @@ export class GameEngine {
     // E. Enemy Body Contact vs Player (TH08 Rule: Youkai can pass through Familiars safely!)
     if (canBeHit) {
       for (const e of this.ecl.enemies) {
-        if (!e.active || (e.flags & 0x08) !== 0) continue;
+        if (!e.active || (e.flags & 0x0a) !== 0) continue;
         if (e.isFamiliar && this.player.isFocused) continue;
         const dx = e.x - px;
         const dy = e.y - py;
@@ -719,8 +732,8 @@ export class GameEngine {
       ctx.restore();
     }
 
-    // 7. Boss Top HUD (HP Bar, Boss Name, Lives Stars, Spell Card Banner, Countdown Timer!)
-    if (boss) {
+    // 7. Boss Top HUD (hidden during dialogue or while Boss is intangible/invisible!)
+    if (boss && !this.msg.active && (boss.flags & 0x0b) === 0) {
       this.renderBossOverlay(ctx, boss);
     }
 
@@ -803,7 +816,7 @@ export class GameEngine {
       ctx.fillText('★', 10 + i * 11, 32);
     }
 
-    // Boss HP Bar
+    // Boss HP Bar (with authentic red Spell-Card threshold segment when applicable)
     const barX = 10;
     const barY = 4;
     const barW = FIELD_W - 64;
@@ -813,9 +826,20 @@ export class GameEngine {
     ctx.fillRect(barX, barY, barW, barH);
     ctx.fillStyle = this.ecl.spell.active ? '#f43f5e' : '#f8fafc';
     ctx.fillRect(barX, barY, barW * hpRatio, barH);
+    if (!this.ecl.spell.active && boss.lifeThreshold > 0 && boss.maxLife > boss.lifeThreshold) {
+      const threshRatio = Math.min(hpRatio, boss.lifeThreshold / boss.maxLife);
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(barX, barY, barW * threshRatio, barH);
+    }
 
-    // Timer
-    const sec = Math.max(0, Math.ceil((this.ecl.spell.active ? this.ecl.spell.timerFrames : Math.max(0, boss.timerThreshold - boss.mainThread.time)) / 60));
+    // Timer (reads authentic monotonic bossTimer!)
+    const remFrames =
+      boss.timerThreshold > 0 && boss.timerThreshold < 60000
+        ? Math.max(0, boss.timerThreshold - boss.bossTimer)
+        : this.ecl.spell.active
+          ? this.ecl.spell.timerFrames
+          : 0;
+    const sec = Math.max(0, Math.ceil(remFrames / 60));
     if (sec > 0 && sec < 999) {
       ctx.font = 'bold 16px monospace';
       ctx.textAlign = 'right';

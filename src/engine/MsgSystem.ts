@@ -25,6 +25,7 @@ export class MsgSystem {
   private team!: TeamInfo;
   private stage!: StageConfig;
   private onTriggerBossBgm?: () => void;
+  private onTimelineSignal?: () => void;
 
   start(
     assets: AssetManager,
@@ -32,21 +33,26 @@ export class MsgSystem {
     team: TeamInfo,
     entryId: number,
     onTriggerBossBgm?: () => void,
+    onTimelineSignal?: () => void,
   ): boolean {
     this.stage = stage;
     this.team = team;
     this.onTriggerBossBgm = onTriggerBossBgm;
+    this.onTimelineSignal = onTimelineSignal;
 
-    // Resolve authentic TH08 msg filename: e.g. msg1a..msg1d, msg4ab/msg4ac/msg4ba/msg4bd
     let msgKey = `${stage.msgPrefix}${team.msgSuffix}`;
     if (!assets.msgData[msgKey]) {
-      // Stage 4A/4B fallback to team-matched or first available msg4a*/msg4b*
       const prefix = stage.msgPrefix;
       const keys = Object.keys(assets.msgData).filter((k) => k.startsWith(prefix));
       msgKey = keys[0] ?? '';
     }
     const file = assets.msgData[msgKey];
-    const entry = file?.[String(entryId)];
+    let entry = file?.[String(entryId)];
+    // TH08 Stage 6A/6B readMsg(0) falls back to entry 1 (main pre-boss dialogue when slot 0 is empty),
+    // and Stage 5 readMsg(10) selects post-boss entry 1!
+    if ((!entry || entry.length === 0) && (entryId === 0 || entryId === 10)) {
+      entry = file?.['1'];
+    }
     if (!entry || entry.length === 0) {
       this.active = false;
       return false;
@@ -84,7 +90,6 @@ export class MsgSystem {
       }
     }
 
-    // Advance timeline quickly when skipping or right after key advance
     const steps = skipping ? 8 : 1;
     for (let s = 0; s < steps && this.active && !this.waitingForKey; s++) {
       this.timer++;
@@ -92,7 +97,6 @@ export class MsgSystem {
       while (this.cursor < this.cmds.length && guard < 40) {
         const cmd = this.cmds[this.cursor];
         if (cmd.t > this.timer && !skipping) {
-          // Fast-forward idle gaps between dialogue lines to keep snappy pacing
           if (cmd.t - this.timer > 24 && this.lines.length === 0) {
             this.timer = cmd.t;
           } else {
@@ -113,11 +117,11 @@ export class MsgSystem {
   private execCmd(cmd: MsgCmd): void {
     const a = cmd.args;
     switch (cmd.op) {
-      case 0: // End
+      case 0: // End dialogue
         this.active = false;
+        this.onTimelineSignal?.();
         break;
       case 1: {
-        // Show portrait (slot, idx)
         const slot = Number(a[0] ?? 0);
         if (slot === 0) this.leftHumanVisible = true;
         else if (slot === 1) this.leftYoukaiVisible = true;
@@ -125,7 +129,6 @@ export class MsgSystem {
         break;
       }
       case 2: {
-        // Change face expression
         const slot = Number(a[0] ?? 0);
         const face = Math.max(0, Number(a[1] ?? 0));
         if (slot === 0) this.leftHumanFace = face;
@@ -135,13 +138,14 @@ export class MsgSystem {
       }
       case 3:
       case 8: {
-        // Legacy text line (slot, lineIdx, text)
         const text = String(a[2] ?? '').trim();
-        if (text) this.lines.push(text);
+        if (text) {
+          if (this.lines.length >= 2) this.lines = [text];
+          else this.lines.push(text);
+        }
         break;
       }
       case 4: {
-        // Wait for key or timeout frames
         const maxWait = Math.max(45, Number(a[0] ?? 300));
         if (this.lines.length > 0) {
           this.waitingForKey = true;
@@ -149,13 +153,21 @@ export class MsgSystem {
         }
         break;
       }
+      case 6: {
+        // Authentic TH08 MSG op 6: release one timeline waitMsg() so Boss can fly onto screen mid-dialogue!
+        this.onTimelineSignal?.();
+        break;
+      }
       case 7: {
         // Trigger Boss BGM!
         this.onTriggerBossBgm?.();
         break;
       }
+      case 13: {
+        // TH08 MSG op 13 controls stage scroll/UI sync; does NOT release timeline waitMsg
+        break;
+      }
       case 15: {
-        // TH08 speaker highlight & expression: [speakerSlot, face0, face1, face2, ...]
         const slot = Number(a[0] ?? 0);
         this.activeSide = slot === 0 ? 0 : slot === 1 ? 1 : 2;
         if (slot === 0) this.leftHumanVisible = true;
@@ -172,7 +184,6 @@ export class MsgSystem {
       case 16:
       case 19:
       case 20: {
-        // TH08 dialogue text line
         const text = String(a[0] ?? '').trim();
         if (text) {
           if (this.lines.length >= 2) this.lines = [text];
@@ -181,7 +192,6 @@ export class MsgSystem {
         break;
       }
       case 17: {
-        // Hide / shift portrait
         const slot = Number(a[0] ?? 0);
         const val = Number(a[1] ?? 0);
         if (val === 7 || val === 1) {
@@ -192,7 +202,6 @@ export class MsgSystem {
         break;
       }
       case 22: {
-        // Clear text
         this.lines = [];
         break;
       }
@@ -203,7 +212,6 @@ export class MsgSystem {
     if (!this.active) return;
     ctx.save();
 
-    // Portraits (left = human + youkai partner, right = boss)
     if (this.leftYoukaiVisible) {
       const bright = this.activeSide === 1;
       sprites.drawSprite(ctx, this.team.youkaiFaceAnm, Math.min(this.leftYoukaiFace, 3), 86, FIELD_H - 132, {
@@ -229,7 +237,6 @@ export class MsgSystem {
       });
     }
 
-    // Authentic TH08 translucent dark-indigo dialogue box at bottom of playfield
     if (this.lines.length > 0) {
       const boxX = 12;
       const boxY = FIELD_H - 84;
@@ -252,7 +259,6 @@ export class MsgSystem {
       ctx.lineWidth = 1.6;
       ctx.strokeRect(boxX, boxY, boxW, boxH);
 
-      // Speaker tag
       const speakerName =
         this.activeSide === 0
           ? this.team.humanNameJa
@@ -264,18 +270,16 @@ export class MsgSystem {
       ctx.strokeStyle = borderColor;
       ctx.lineWidth = 1;
       ctx.strokeRect(boxX + 8, boxY - 11, 152, 18);
-      ctx.font = 'bold 11px "MS PGothic", "Yu Gothic", sans-serif';
+      ctx.font = 'bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = borderColor;
       ctx.fillText(speakerName, boxX + 16, boxY + 2);
 
-      // Dialogue text
-      ctx.font = '13px "MS PGothic", "Yu Gothic", sans-serif';
+      ctx.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = '#f8f5ff';
       for (let i = 0; i < this.lines.length; i++) {
         ctx.fillText(this.lines[i], boxX + 14, boxY + 28 + i * 21, boxW - 28);
       }
 
-      // Advance prompt
       ctx.font = '10px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = 'rgba(220, 205, 255, 0.72)';
       ctx.textAlign = 'right';
