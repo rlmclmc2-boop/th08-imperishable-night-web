@@ -1,6 +1,18 @@
 import type { AudioEngine } from '../assets/AudioEngine';
 import type { SpriteRenderer } from '../assets/SpriteRenderer';
-import { FIELD_CX, FIELD_H, FIELD_W, TEAMS, type TeamId, type TeamInfo } from '../types';
+import {
+  FIELD_CX,
+  FIELD_H,
+  FIELD_W,
+  TEAMS,
+  type ShtCharData,
+  type ShtDataMap,
+  type ShtPowerTier,
+  type ShtShotSpec,
+  type SoloMode,
+  type TeamId,
+  type TeamInfo,
+} from '../types';
 import type { BulletSystem } from './BulletSystem';
 import type { GaugeSystem } from './GaugeSystem';
 import type { InputManager } from './InputManager';
@@ -11,10 +23,14 @@ export interface PlayerShot {
   y: number;
   vx: number;
   vy: number;
+  accel: number;
+  maxSpeed: number;
+  angle: number;
   damage: number;
   radius: number;
   homing: boolean;
   piercing: boolean;
+  isLaser: boolean;
   color: string;
   width: number;
   height: number;
@@ -44,12 +60,16 @@ export interface TargetableEnemy {
   y: number;
   isFamiliar: boolean;
   invuln: number;
+  flags: number;
 }
 
-const MAX_PLAYER_SHOTS = 260;
+const MAX_PLAYER_SHOTS = 320;
 
 export class PlayerSystem {
   team: TeamInfo = TEAMS[0];
+  soloMode: SoloMode = 'pair';
+  private shtData: ShtDataMap = {};
+
   x = FIELD_CX;
   y = FIELD_H - 72;
   lives = 3;
@@ -67,11 +87,12 @@ export class PlayerSystem {
 
   invulnTimer = 0;
   respawnTimer = 0;
-  deathbombTimer = 0; // TH08 Last Spell (喰らいボム) window!
-  shotCooldown = 0;
-  optionCooldown = 0;
+  deathbombTimer = 0; // TH08 Last Spell / Deathbomb window!
+  private shotTick = 0;
+  private lastShotSfxTick = -10;
+  private youmuAimAngle = -Math.PI / 2;
 
-  // Familiar / Option positions (for Remilia fixed familiars, Youmu trailing half-phantom, etc.)
+  // Familiar / Option positions (Ran lock-on, Alice dolls, Remilia fixed bats, Youmu trailing half-phantom, Yuyuko spirits)
   options: { x: number; y: number; fixed: boolean }[] = [
     { x: FIELD_CX - 28, y: FIELD_H - 72, fixed: false },
     { x: FIELD_CX + 28, y: FIELD_H - 72, fixed: false },
@@ -101,10 +122,14 @@ export class PlayerSystem {
         y: 0,
         vx: 0,
         vy: -14,
+        accel: 0,
+        maxSpeed: 24,
+        angle: -Math.PI / 2,
         damage: 10,
         radius: 8,
         homing: false,
         piercing: false,
+        isLaser: false,
         color: '#ff6666',
         width: 8,
         height: 20,
@@ -115,8 +140,58 @@ export class PlayerSystem {
     }
   }
 
-  reset(teamId: TeamId, startLives: number, startBombs: number, fullPower = false): void {
+  setShtData(shtData: ShtDataMap): void {
+    this.shtData = shtData;
+  }
+
+  // True when currently acting as Youkai character (Focus in pair mode, or always in solo youkai mode)
+  get isYoukaiActive(): boolean {
+    if (this.soloMode === 'human') return false;
+    if (this.soloMode === 'youkai') return true;
+    return this.isFocused;
+  }
+
+  get activeCharacterName(): string {
+    return this.isYoukaiActive ? this.team.youkaiNameJa : this.team.humanNameJa;
+  }
+
+  get activeAccentColor(): string {
+    return this.isYoukaiActive ? this.team.youkaiColor : this.team.accentColor;
+  }
+
+  getActiveSht(): ShtCharData | undefined {
+    const key = this.isYoukaiActive ? this.team.youkaiShtKey : this.team.humanShtKey;
+    return this.shtData[key];
+  }
+
+  get hitboxRadius(): number {
+    // Reimu/Yukari Border Team has slightly smaller authentic hitbox (2.0 vs 3.0)
+    return this.team.id === 0 ? 2.0 : (this.getActiveSht()?.hitbox ?? this.team.hitboxRadius);
+  }
+
+  get grazeRadius(): number {
+    return this.getActiveSht()?.grazeRadius ?? this.team.grazeRadius;
+  }
+
+  // Authentic TH08 Marisa Human can auto-collect above PoC even when unfocused & below Full Power!
+  get isMarisaHuman(): boolean {
+    return this.team.id === 1 && !this.isYoukaiActive;
+  }
+
+  // Authentic TH08 Sakuya Human gets a wider item pickup magnet!
+  get extraItemPullRadius(): number {
+    return this.team.id === 2 && !this.isYoukaiActive ? 42 : 0;
+  }
+
+  reset(
+    teamId: TeamId,
+    startLives: number,
+    startBombs: number,
+    fullPower = false,
+    soloMode: SoloMode = 'pair',
+  ): void {
     this.team = TEAMS[teamId];
+    this.soloMode = soloMode;
     this.x = FIELD_CX;
     this.y = FIELD_H - 72;
     this.lives = startLives;
@@ -130,6 +205,8 @@ export class PlayerSystem {
     this.invulnTimer = 120;
     this.respawnTimer = 0;
     this.deathbombTimer = 0;
+    this.shotTick = 0;
+    this.youmuAimAngle = -Math.PI / 2;
     this.bomb.active = false;
     this.clearShots();
     this.resetOptions();
@@ -140,6 +217,7 @@ export class PlayerSystem {
     this.y = FIELD_H - 72;
     this.invulnTimer = 90;
     this.deathbombTimer = 0;
+    this.shotTick = 0;
     this.clearShots();
     this.resetOptions();
   }
@@ -156,55 +234,51 @@ export class PlayerSystem {
     for (const s of this.shots) s.active = false;
   }
 
-  get powerLevel(): number {
-    if (this.power >= 128) return 4;
-    if (this.power >= 80) return 3;
-    if (this.power >= 48) return 2;
-    if (this.power >= 16) return 1;
-    return 0;
-  }
-
   get activeOptionCount(): number {
     if (this.power >= 80) return 4;
     if (this.power >= 48) return 3;
-    if (this.power >= 16) return 2;
+    if (this.power >= 24) return 2;
     if (this.power >= 8) return 1;
     return 0;
   }
 
   triggerHit(audio: AudioEngine, bullets: BulletSystem): void {
     if (this.invulnTimer > 0 || this.respawnTimer > 0 || this.deathbombTimer > 0) return;
-    // Enter TH08 Last Spell / Deathbomb window!
-    // Border Team (Reimu/Yukari) famously gets a longer deathbomb window!
-    this.deathbombTimer = this.team.id === 0 ? 22 : 14;
+    // Exact original TH08 deathbomb window from .sht (18f Border, 10f Magic/Scarlet, 12f Ghost)
+    const shtDb = this.getActiveSht()?.deathbomb ?? this.team.deathbombFrames;
+    this.deathbombTimer = shtDb;
     audio.playSfx('se_pldead00', 0.9, 100);
     bullets.spawnBurst(this.x, this.y, '#ffffff', 16, true);
   }
 
-  activateBomb(isLastSpell: boolean, audio: AudioEngine, bullets: BulletSystem): boolean {
+  activateBomb(isLastSpell: boolean, audio: AudioEngine, bullets: BulletSystem, gauge: GaugeSystem): boolean {
     if (this.bomb.active) return false;
     const cost = isLastSpell ? 2 : 1;
     if (this.bombs < cost) return false;
 
+    const youkai = this.isYoukaiActive;
     this.bombs -= cost;
     this.deathbombTimer = 0;
     this.invulnTimer = isLastSpell ? 240 : 185;
     this.bomb.active = true;
     this.bomb.isLastSpell = isLastSpell;
-    this.bomb.isYoukai = this.isFocused;
+    this.bomb.isYoukai = youkai;
     this.bomb.teamId = this.team.id;
     this.bomb.spellName = isLastSpell
-      ? this.isFocused
+      ? youkai
         ? this.team.lastSpellYoukai
         : this.team.lastSpellHuman
-      : this.isFocused
+      : youkai
         ? this.team.youkaiBombName
         : this.team.humanBombName;
-    this.bomb.faceAnm = this.isFocused ? this.team.youkaiFaceAnm : this.team.humanFaceAnm;
+    this.bomb.faceAnm = youkai ? this.team.youkaiFaceAnm : this.team.humanFaceAnm;
     this.bomb.timer = 0;
     this.bomb.maxTimer = isLastSpell ? 210 : 165;
     this.bomb.x = this.x;
     this.bomb.y = this.y;
+
+    // Authentic TH08: bombing shifts phantom gauge 30% toward the active character's side!
+    gauge.onBomb(youkai);
 
     audio.playSfx('se_cat00', 1.0, 100);
     audio.playSfx('se_nep00', 0.9, 100);
@@ -220,6 +294,7 @@ export class PlayerSystem {
     gauge: GaugeSystem,
     enemies: TargetableEnemy[],
     dialogueActive: boolean,
+    bombBlocked: boolean,
     onPlayerDeath: () => void,
   ): void {
     this.animFrame++;
@@ -232,13 +307,14 @@ export class PlayerSystem {
 
     // Handle Deathbomb / Last Spell window!
     if (this.deathbombTimer > 0) {
-      if (input.justPressed('bomb')) {
-        // Try Last Spell (2 bombs) first; fallback to normal deathbomb (1 bomb) if only 1 left
-        if (this.bombs >= 2) {
-          this.activateBomb(true, audio, bullets);
+      if (!bombBlocked && input.justPressed('bomb')) {
+        // Authentic TH08: Pair mode triggers 2-bomb Last Spell (fallback 1-bomb if only 1 left);
+        // Solo mode always triggers 1-bomb normal deathbomb!
+        if (this.soloMode === 'pair' && this.bombs >= 2) {
+          this.activateBomb(true, audio, bullets, gauge);
           return;
         } else if (this.bombs >= 1) {
-          this.activateBomb(false, audio, bullets);
+          this.activateBomb(false, audio, bullets, gauge);
           return;
         }
       }
@@ -250,7 +326,6 @@ export class PlayerSystem {
         this.power = Math.max(0, this.power - 16);
         gauge.onMiss();
         bullets.cancelBullets(false, this.x, this.y, 175);
-        // Drop power items like TH08
         for (let k = 0; k < 5; k++) {
           bullets.spawnItem(k === 0 ? 'big_power' : 'power', this.x + (k - 2) * 18, this.y - 36);
         }
@@ -269,8 +344,8 @@ export class PlayerSystem {
       return;
     }
 
-    // Focus / Youkai swap audio + ring
-    if (this.isFocused !== this.wasFocused) {
+    // Focus / Youkai swap audio + ring (only play partner-swap sound in Pair mode!)
+    if (this.isFocused !== this.wasFocused && this.soloMode === 'pair') {
       this.swapAnimTimer = 14;
       audio.playSfx(this.isFocused ? 'se_opshow' : 'se_ophide', 0.45, 80);
     }
@@ -285,7 +360,7 @@ export class PlayerSystem {
 
     const touch = input.consumeTouchDelta();
     if (Math.abs(touch.dx) > 0.05 || Math.abs(touch.dy) > 0.05) {
-      const mul = this.isFocused ? 0.58 : 1.0;
+      const mul = this.isFocused ? 0.56 : 1.0;
       this.x = Math.max(12, Math.min(FIELD_W - 12, this.x + touch.dx * mul));
       this.y = Math.max(18, Math.min(FIELD_H - 16, this.y + touch.dy * mul));
       dx = touch.dx < -0.6 ? -1 : touch.dx > 0.6 ? 1 : dx;
@@ -295,25 +370,41 @@ export class PlayerSystem {
 
     if ((dx !== 0 || dy !== 0) && Math.abs(touch.dx) <= 0.05 && Math.abs(touch.dy) <= 0.05) {
       const len = Math.hypot(dx, dy);
-      const spd = this.isFocused ? this.team.youkaiSpeed : this.team.humanSpeed;
+      const activeSht = this.getActiveSht();
+      const spd = this.isFocused
+        ? (activeSht?.focusSpeed ?? this.team.youkaiSpeed)
+        : (activeSht?.moveSpeed ?? this.team.humanSpeed);
       this.x += (dx / len) * spd;
       this.y += (dy / len) * spd;
       this.x = Math.max(12, Math.min(FIELD_W - 12, this.x));
       this.y = Math.max(18, Math.min(FIELD_H - 16, this.y));
     }
 
-    // Update familiar / option positions
-    this.updateOptions(dx, dy);
-
-    const shooting = input.isDown('shot') || input.autoShotEnabled;
-    // Passive slight gauge drift while shooting
-    if (!dialogueActive && shooting) {
-      gauge.shiftToward(this.isFocused, 0.22);
+    // Track Youmu half-phantom aim vector (trails opposite to movement when moving!)
+    if (this.team.id === 3 && !this.isYoukaiActive && (dx !== 0 || dy !== 0)) {
+      const targetAim = Math.atan2(-dy, -dx);
+      let diff = targetAim - this.youmuAimAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.youmuAimAngle += diff * 0.16;
+    } else if (this.team.id === 3 && !this.isYoukaiActive && this.isFocused) {
+      // Focusing as Solo Youmu locks half-phantom forward (-PI/2)
+      let diff = -Math.PI / 2 - this.youmuAimAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.youmuAimAngle += diff * 0.22;
     }
 
-    // Bomb trigger
-    if (!dialogueActive && input.justPressed('bomb') && this.bombs > 0 && !this.bomb.active) {
-      this.activateBomb(false, audio, bullets);
+    // Update familiar / option positions
+    this.updateOptions(dx, dy, enemies);
+
+    // Bomb trigger (blocked during Boss Last Spell / Last Word!)
+    if (!dialogueActive && input.justPressed('bomb')) {
+      if (bombBlocked) {
+        audio.playSfx('se_invalid', 0.6, 80);
+      } else if (this.bombs > 0 && !this.bomb.active) {
+        this.activateBomb(false, audio, bullets, gauge);
+      }
     }
 
     // Active bomb update
@@ -327,50 +418,68 @@ export class PlayerSystem {
       }
     }
 
-    // Shooting
-    if (this.shotCooldown > 0) this.shotCooldown--;
-    if (this.optionCooldown > 0) this.optionCooldown--;
+    // Shooting directly driven by authentic original .sht tables!
+    const shooting = input.isDown('shot') || input.autoShotEnabled;
     if (!dialogueActive && shooting) {
-      if (this.shotCooldown === 0) {
-        this.fireMainShot(audio);
-      }
-      if (this.optionCooldown === 0 && this.activeOptionCount > 0) {
-        this.fireOptionShots();
-      }
+      this.fireFromSht(audio, gauge);
+      this.shotTick++;
+    } else {
+      this.shotTick = 0;
     }
 
     this.updateShots(enemies);
   }
 
-  private updateOptions(dx: number, dy: number): void {
-    const count = this.activeOptionCount;
+  private updateOptions(dx: number, dy: number, enemies: TargetableEnemy[]): void {
+    const count = Math.max(1, this.activeOptionCount);
+    const youkai = this.isYoukaiActive;
+
+    // Yukari (team 0 youkai): Ran shikigami locks directly onto nearest enemy/boss!
+    let ranTarget: TargetableEnemy | null = null;
+    if (this.team.id === 0 && youkai) {
+      let bestD2 = Infinity;
+      for (const e of enemies) {
+        if (!e.active || e.isFamiliar || (e.flags & 0x0d) !== 0) continue;
+        const d2 = (e.x - this.x) ** 2 + (e.y - this.y) ** 2;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          ranTarget = e;
+        }
+      }
+    }
+
     for (let i = 0; i < 4; i++) {
       const o = this.options[i];
       if (i >= count) {
         o.x = this.x;
         o.y = this.y;
+        o.fixed = false;
         continue;
       }
-      // Scarlet team (Remilia focused): familiars stay FIXED in place while focused!
-      if (this.team.id === 2 && this.isFocused) {
+
+      // Authentic TH08 Remilia: Bat familiars stay FIXED in place while focused!
+      if (this.team.id === 2 && youkai && this.isFocused) {
         o.fixed = true;
         continue;
       }
       o.fixed = false;
+
       let tx = this.x;
       let ty = this.y;
-      if (this.team.id === 3 && !this.isFocused) {
-        // Youmu half-phantom trails behind movement direction!
-        const offset = (i + 1) * 14;
-        tx = this.x - dx * offset * 1.4 + (i % 2 === 0 ? -16 : 16);
-        ty = this.y - dy * offset * 1.4 + 14;
+      if (this.team.id === 0 && youkai && ranTarget && i === 0) {
+        // Ran locks onto the boss/enemy slightly below it
+        tx = ranTarget.x;
+        ty = Math.min(FIELD_H - 32, ranTarget.y + 38);
+      } else if (this.team.id === 3 && !youkai) {
+        // Youmu half-phantom trails opposite movement direction
+        const dist = 28 + i * 10;
+        tx = this.x - Math.cos(this.youmuAimAngle) * dist * 0.45 - dx * 12;
+        ty = this.y - Math.sin(this.youmuAimAngle) * dist * 0.45 - dy * 12;
       } else if (this.isFocused) {
-        // Tight focused formation in front of character
         const spread = count === 1 ? 0 : (i - (count - 1) / 2) * 16;
         tx = this.x + spread;
         ty = this.y - 24 - (i === 1 || i === 2 ? 4 : 0);
       } else {
-        // Wide unfocused formation flanking character
         const spread = count === 1 ? 0 : (i - (count - 1) / 2) * 28;
         tx = this.x + spread;
         ty = this.y + (Math.abs(spread) > 25 ? 8 : -6);
@@ -378,6 +487,140 @@ export class PlayerSystem {
       o.x += (tx - o.x) * 0.24;
       o.y += (ty - o.y) * 0.24;
     }
+  }
+
+  private selectShtTier(sht: ShtCharData): ShtPowerTier {
+    for (const tier of sht.tiers) {
+      if (this.power < tier.maxPower) {
+        return tier;
+      }
+    }
+    return sht.tiers[Math.min(5, sht.tiers.length - 1)];
+  }
+
+  private fireFromSht(audio: AudioEngine, gauge: GaugeSystem): void {
+    const sht = this.getActiveSht();
+    if (!sht || sht.tiers.length === 0) return;
+
+    const tier = this.selectShtTier(sht);
+    const youkai = this.isYoukaiActive;
+    const optCount = Math.max(1, this.activeOptionCount);
+    let firedAny = false;
+    let gaugeDeltaSum = 0;
+
+    for (let idx = 0; idx < tier.shots.length; idx++) {
+      const sp = tier.shots[idx];
+      if (this.shotTick < sp.sd) continue;
+      if ((this.shotTick - sp.sd) % sp.fr !== 0) continue;
+
+      firedAny = true;
+      gaugeDeltaSum += sp.gs;
+
+      // Alice Shanghai Dolls (opt=1, st=5) fire from ALL active dolls (1..4) simultaneously!
+      if (this.team.id === 1 && youkai && sp.opt === 1 && sp.st === 5) {
+        const dollCount = Math.max(1, this.activeOptionCount);
+        for (let d = 0; d < dollCount; d++) {
+          const o = this.options[d];
+          this.spawnFromSpec(sp, o.x + sp.ox, o.y + sp.oy - 10, sp.ang, youkai, true);
+        }
+        continue;
+      }
+
+      // Standard player body (opt=0) or specific familiar slot (opt=1..4)
+      let sx = this.x + sp.ox;
+      let sy = this.y + sp.oy - 10;
+      let ang = sp.ang;
+
+      if (sp.opt > 0) {
+        if (this.team.id === 3 && !youkai && sp.opt === 3) {
+          // Youmu half-phantom fires relative to its trailing aim angle!
+          const o = this.options[0];
+          sx = o.x + sp.ox;
+          sy = o.y + sp.oy;
+          ang = this.youmuAimAngle + sp.ang;
+        } else {
+          const slot = (sp.opt - 1) % optCount;
+          const o = this.options[slot];
+          sx = o.x + sp.ox;
+          sy = o.y + sp.oy - 6;
+        }
+      }
+
+      this.spawnFromSpec(sp, sx, sy, ang, youkai, false);
+    }
+
+    if (firedAny) {
+      if (this.shotTick - this.lastShotSfxTick >= 4) {
+        audio.playSfx('se_plst00', 0.24, 50);
+        this.lastShotSfxTick = this.shotTick;
+      }
+      if (gaugeDeltaSum !== 0) {
+        // Apply authentic TH08 .sht phantom gauge shift (scaled smoothly to match 60fps per-shot rate)
+        gauge.shiftByRaw(gaugeDeltaSum * 0.28, sht.maxGauge || 8000);
+      } else {
+        // Remilia / Yuyuko have gs=0 on some shots; gentle drift toward Youkai side
+        gauge.shiftToward(youkai, 0.14);
+      }
+    }
+  }
+
+  private spawnFromSpec(
+    sp: ShtShotSpec,
+    x: number,
+    y: number,
+    ang: number,
+    youkai: boolean,
+    isAliceLaser: boolean,
+  ): void {
+    const isHoming = sp.st === 1;
+    const isMarisaMissile = sp.st === 3;
+    const initSpd = isMarisaMissile ? 2.2 : Math.max(4, Math.abs(sp.spd));
+    const color = this.getShotColor(youkai, sp.st);
+    const spriteInfo = this.getShotSprite(youkai, sp.st);
+
+    this.spawnShot({
+      x,
+      y,
+      vx: Math.cos(ang) * initSpd,
+      vy: Math.sin(ang) * initSpd,
+      accel: isMarisaMissile ? 0.55 : 0,
+      maxSpeed: isMarisaMissile ? 18 : Math.max(12, Math.abs(sp.spd)),
+      angle: ang,
+      damage: isAliceLaser ? Math.round(sp.dmg * 1.35) : sp.dmg,
+      radius: Math.max(6, Math.min(18, (sp.hw + sp.hh) * 0.24)),
+      homing: isHoming,
+      piercing: isAliceLaser,
+      isLaser: isAliceLaser,
+      color,
+      width: isAliceLaser ? 8 : Math.max(6, Math.min(18, sp.hw * 0.55)),
+      height: isAliceLaser ? 44 : Math.max(14, Math.min(34, sp.hh * 0.55)),
+      isYoukaiShot: youkai,
+      maxAge: isAliceLaser ? 36 : 72,
+      spriteAnm: spriteInfo?.anm,
+      spriteId: spriteInfo?.id,
+    });
+  }
+
+  private getShotColor(youkai: boolean, st: number): string {
+    switch (this.team.id) {
+      case 0:
+        return youkai ? (st === 1 ? '#c084fc' : '#d8b4fe') : st === 1 ? '#f472b6' : '#ff5566';
+      case 1:
+        return youkai ? (st === 5 ? '#38bdf8' : '#60a5fa') : st === 3 ? '#fb923c' : '#fde047';
+      case 2:
+        return youkai ? '#fb7185' : '#bae6fd';
+      case 3:
+      default:
+        return youkai ? '#f9a8d4' : '#6ee7b7';
+    }
+  }
+
+  private getShotSprite(youkai: boolean, st: number): { anm: string; id: number } | undefined {
+    if (this.team.id === 0) {
+      if (!youkai) return { anm: 'player00', id: st === 1 ? 33 : 31 };
+      return { anm: 'player00', id: st === 1 ? 36 : 35 };
+    }
+    return undefined;
   }
 
   private spawnShot(partial: Partial<PlayerShot>): void {
@@ -389,144 +632,23 @@ export class PlayerSystem {
         s.y = partial.y ?? this.y - 12;
         s.vx = partial.vx ?? 0;
         s.vy = partial.vy ?? -15;
+        s.accel = partial.accel ?? 0;
+        s.maxSpeed = partial.maxSpeed ?? 24;
+        s.angle = partial.angle ?? -Math.PI / 2;
         s.damage = partial.damage ?? 12;
         s.radius = partial.radius ?? 9;
         s.homing = partial.homing ?? false;
         s.piercing = partial.piercing ?? false;
+        s.isLaser = partial.isLaser ?? false;
         s.color = partial.color ?? '#ff8888';
         s.width = partial.width ?? 10;
         s.height = partial.height ?? 22;
-        s.isYoukaiShot = partial.isYoukaiShot ?? this.isFocused;
+        s.isYoukaiShot = partial.isYoukaiShot ?? this.isYoukaiActive;
         s.age = 0;
         s.maxAge = partial.maxAge ?? 65;
         s.spriteAnm = partial.spriteAnm;
         s.spriteId = partial.spriteId;
         return;
-      }
-    }
-  }
-
-  private fireMainShot(audio: AudioEngine): void {
-    audio.playSfx('se_plst00', 0.25, 55);
-    const lv = this.powerLevel;
-    const youkai = this.isFocused;
-    this.shotCooldown = 4;
-
-    switch (this.team.id) {
-      case 0: // Border Team: Reimu (wide amulets) / Yukari (high-power purple needles)
-        if (!youkai) {
-          this.spawnShot({ x: this.x - 8, y: this.y - 14, vy: -16, damage: 11 + lv * 2, color: '#ff5566', spriteAnm: 'player00', spriteId: 31 });
-          this.spawnShot({ x: this.x + 8, y: this.y - 14, vy: -16, damage: 11 + lv * 2, color: '#ff5566', spriteAnm: 'player00', spriteId: 31 });
-          if (lv >= 2) {
-            this.spawnShot({ x: this.x - 14, y: this.y - 10, vx: -1.4, vy: -15.5, damage: 9, color: '#ff7788', spriteAnm: 'player00', spriteId: 31 });
-            this.spawnShot({ x: this.x + 14, y: this.y - 10, vx: 1.4, vy: -15.5, damage: 9, color: '#ff7788', spriteAnm: 'player00', spriteId: 31 });
-          }
-        } else {
-          this.spawnShot({ x: this.x - 6, y: this.y - 16, vy: -19, damage: 15 + lv * 2.5, color: '#d8b4fe', width: 6, height: 28, spriteAnm: 'player00', spriteId: 35 });
-          this.spawnShot({ x: this.x + 6, y: this.y - 16, vy: -19, damage: 15 + lv * 2.5, color: '#d8b4fe', width: 6, height: 28, spriteAnm: 'player00', spriteId: 35 });
-        }
-        break;
-
-      case 1: // Magic Team: Marisa (fast stars) / Alice (focused needle stream)
-        if (!youkai) {
-          this.spawnShot({ x: this.x - 9, y: this.y - 14, vy: -17, damage: 13 + lv * 2, color: '#fde047', width: 10, height: 22 });
-          this.spawnShot({ x: this.x + 9, y: this.y - 14, vy: -17, damage: 13 + lv * 2, color: '#fde047', width: 10, height: 22 });
-          if (lv >= 2) {
-            this.spawnShot({ x: this.x, y: this.y - 18, vy: -18, damage: 14, color: '#fef08a', width: 12, height: 24 });
-          }
-        } else {
-          this.spawnShot({ x: this.x - 7, y: this.y - 16, vy: -19, damage: 14 + lv * 2, color: '#60a5fa', width: 7, height: 28 });
-          this.spawnShot({ x: this.x + 7, y: this.y - 16, vy: -19, damage: 14 + lv * 2, color: '#60a5fa', width: 7, height: 28 });
-        }
-        break;
-
-      case 2: // Scarlet Team: Sakuya (wide silver knives) / Remilia (crimson fangs)
-        if (!youkai) {
-          const lanes = lv >= 3 ? [-16, -6, 6, 16] : [-10, 10];
-          for (const lx of lanes) {
-            this.spawnShot({ x: this.x + lx, y: this.y - 12, vx: lx * 0.14, vy: -16, damage: 9 + lv * 1.5, color: '#bae6fd', width: 6, height: 20 });
-          }
-        } else {
-          this.spawnShot({ x: this.x - 8, y: this.y - 16, vy: -18, damage: 15 + lv * 2.5, color: '#fb7185', width: 9, height: 24 });
-          this.spawnShot({ x: this.x + 8, y: this.y - 16, vy: -18, damage: 15 + lv * 2.5, color: '#fb7185', width: 9, height: 24 });
-        }
-        break;
-
-      case 3: // Ghost Team: Youmu (emerald slashes) / Yuyuko (wide sakura butterflies)
-        if (!youkai) {
-          this.spawnShot({ x: this.x - 7, y: this.y - 16, vy: -18, damage: 14 + lv * 2.2, color: '#6ee7b7', width: 8, height: 24 });
-          this.spawnShot({ x: this.x + 7, y: this.y - 16, vy: -18, damage: 14 + lv * 2.2, color: '#6ee7b7', width: 8, height: 24 });
-        } else {
-          const spread = lv >= 2 ? [-3.5, -1.6, 0, 1.6, 3.5] : [-2.2, 0, 2.2];
-          for (const vx of spread) {
-            this.spawnShot({ x: this.x + vx * 4, y: this.y - 12, vx, vy: -12.5, damage: 10 + lv * 1.6, color: '#f9a8d4', width: 14, height: 14, radius: 11 });
-          }
-        }
-        break;
-    }
-  }
-
-  private fireOptionShots(): void {
-    const count = this.activeOptionCount;
-    const youkai = this.isFocused;
-    this.optionCooldown = this.team.id === 1 && !youkai ? 10 : 7;
-
-    for (let i = 0; i < count; i++) {
-      const o = this.options[i];
-      if (this.team.id === 0) {
-        // Reimu homing amulets / Yukari Ran high-speed homing needles
-        this.spawnShot({
-          x: o.x,
-          y: o.y - 6,
-          vx: (i - (count - 1) / 2) * (youkai ? 0.5 : 1.5),
-          vy: youkai ? -15 : -11,
-          damage: youkai ? 13 : 9,
-          homing: true,
-          color: youkai ? '#c084fc' : '#f472b6',
-          width: 9,
-          height: 16,
-          spriteAnm: 'player00',
-          spriteId: youkai ? 36 : 33,
-        });
-      } else if (this.team.id === 1) {
-        // Marisa missiles / Alice doll lasers
-        this.spawnShot({
-          x: o.x,
-          y: o.y - 8,
-          vx: 0,
-          vy: youkai ? -20 : -11,
-          damage: youkai ? 16 : 18,
-          piercing: youkai,
-          color: youkai ? '#38bdf8' : '#fb923c',
-          width: youkai ? 8 : 11,
-          height: youkai ? 34 : 20,
-        });
-      } else if (this.team.id === 2) {
-        // Sakuya auto-aim knives / Remilia fixed-familiar crimson beams
-        this.spawnShot({
-          x: o.x,
-          y: o.y - 6,
-          vx: (i - (count - 1) / 2) * (youkai ? 0.3 : 1.1),
-          vy: -15,
-          damage: youkai ? 16 : 10,
-          homing: !youkai,
-          color: youkai ? '#f43f5e' : '#e0f2fe',
-          width: 8,
-          height: 22,
-        });
-      } else {
-        // Youmu half-phantom / Yuyuko wide spirit butterflies
-        this.spawnShot({
-          x: o.x,
-          y: o.y - 6,
-          vx: youkai ? (i - (count - 1) / 2) * 1.6 : 0,
-          vy: youkai ? -12 : -17,
-          damage: youkai ? 12 : 15,
-          homing: youkai,
-          color: youkai ? '#f472b6' : '#a7f3d0',
-          width: 11,
-          height: 18,
-        });
       }
     }
   }
@@ -540,12 +662,20 @@ export class PlayerSystem {
         s.active = false;
         continue;
       }
+
+      if (s.accel > 0) {
+        const curSpd = Math.hypot(s.vx, s.vy);
+        const nextSpd = Math.min(s.maxSpeed, curSpd + s.accel);
+        s.vx = Math.cos(s.angle) * nextSpd;
+        s.vy = Math.sin(s.angle) * nextSpd;
+      }
+
       if (s.homing && enemies.length > 0) {
         let best: TargetableEnemy | null = null;
-        let bestD2 = 340 * 340;
+        let bestD2 = 380 * 380;
         for (const e of enemies) {
-          if (!e.active || e.invuln > 0) continue;
-          // TH08 rule: Youkai shots pass right through familiars!
+          if (!e.active || (e.flags & 0x0d) !== 0) continue;
+          // Authentic TH08 rule: Youkai shots pass right through familiars!
           if (s.isYoukaiShot && e.isFamiliar) continue;
           const dx = e.x - s.x;
           const dy = e.y - s.y;
@@ -561,21 +691,25 @@ export class PlayerSystem {
           let diff = desired - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const nextAng = cur + Math.max(-0.18, Math.min(0.18, diff));
+          const nextAng = cur + Math.max(-0.22, Math.min(0.22, diff));
           const spd = Math.hypot(s.vx, s.vy);
+          s.angle = nextAng;
           s.vx = Math.cos(nextAng) * spd;
           s.vy = Math.sin(nextAng) * spd;
         }
       }
+
       s.x += s.vx;
       s.y += s.vy;
-      if (s.x < -30 || s.x > FIELD_W + 30 || s.y < -40 || s.y > FIELD_H + 30) {
+      if (s.x < -36 || s.x > FIELD_W + 36 || s.y < -48 || s.y > FIELD_H + 36) {
         s.active = false;
       }
     }
   }
 
   render(ctx: CanvasRenderingContext2D, sprites: SpriteRenderer, showHitboxAlways: boolean): void {
+    const youkai = this.isYoukaiActive;
+
     // 1. Active Bomb visual effect
     if (this.bomb.active) {
       this.renderBombEffect(ctx, sprites);
@@ -586,7 +720,6 @@ export class PlayerSystem {
       const s = this.shots[i];
       if (!s.active) continue;
       if (s.spriteAnm && s.spriteId !== undefined) {
-        // Horizontal shot sprites (64x16) point right in sheet -> rotate directly along velocity vector
         const isHorizSprite = s.spriteId === 31 || s.spriteId === 35 || s.spriteId === 36;
         const rot = isHorizSprite ? Math.atan2(s.vy, s.vx) : Math.atan2(s.vy, s.vx) + Math.PI / 2;
         sprites.drawSprite(ctx, s.spriteAnm, s.spriteId, s.x, s.y, {
@@ -600,11 +733,11 @@ export class PlayerSystem {
         ctx.translate(s.x, s.y);
         ctx.rotate(ang);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = s.isLaser ? 0.85 : 0.78;
         ctx.fillStyle = s.color;
         ctx.fillRect(-s.width / 2, -s.height / 2, s.width, s.height);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-s.width * 0.22, -s.height * 0.35, s.width * 0.44, s.height * 0.7);
+        ctx.fillRect(-s.width * 0.24, -s.height * 0.38, s.width * 0.48, s.height * 0.76);
         ctx.restore();
       }
     }
@@ -619,10 +752,10 @@ export class PlayerSystem {
       ctx.translate(o.x, o.y);
       ctx.rotate(this.animFrame * 0.12 * (i % 2 === 0 ? 1 : -1));
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = this.isFocused ? this.team.youkaiColor : this.team.accentColor;
-      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = youkai ? this.team.youkaiColor : this.team.accentColor;
+      ctx.globalAlpha = o.fixed ? 0.9 : 0.7;
       ctx.beginPath();
-      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.arc(0, 0, o.fixed ? 9.5 : 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
@@ -637,29 +770,24 @@ export class PlayerSystem {
     let flipX = false;
 
     if (this.team.id === 0 || this.team.id === 1) {
-      // player00 (Reimu/Yukari) & player01 (Marisa/Alice):
-      // 0..3 human idle, 4..10 human turn, 11..14 youkai idle, 15..21 youkai turn
       if (this.moveDir === 0) {
-        spriteId = this.isFocused ? 11 + baseCycle : baseCycle;
+        spriteId = youkai ? 11 + baseCycle : baseCycle;
       } else {
-        spriteId = (this.isFocused ? 17 : 6) + (Math.floor(this.animFrame / 5) % 4);
+        spriteId = (youkai ? 17 : 6) + (Math.floor(this.animFrame / 5) % 4);
         flipX = this.moveDir > 0;
       }
     } else if (this.team.id === 2) {
-      // player02 (Sakuya/Remilia):
-      // 0..3 Sakuya idle, 4..10 Sakuya turn, 11..14 Remilia idle, 15..19 Remilia turn
       if (this.moveDir === 0) {
-        spriteId = this.isFocused ? 11 + baseCycle : baseCycle;
+        spriteId = youkai ? 11 + baseCycle : baseCycle;
       } else {
-        spriteId = this.isFocused ? 15 + (Math.floor(this.animFrame / 5) % 4) : 6 + (Math.floor(this.animFrame / 5) % 4);
+        spriteId = youkai ? 15 + (Math.floor(this.animFrame / 5) % 4) : 6 + (Math.floor(this.animFrame / 5) % 4);
         flipX = this.moveDir > 0;
       }
     } else {
-      // player03 (Youmu/Yuyuko): 0..3 human idle, 4..7 human turn, 8..11 youkai idle, 12..15 youkai turn
       if (this.moveDir === 0) {
-        spriteId = this.isFocused ? 8 + baseCycle : baseCycle;
+        spriteId = youkai ? 8 + baseCycle : baseCycle;
       } else {
-        spriteId = (this.isFocused ? 12 : 4) + baseCycle;
+        spriteId = (youkai ? 12 : 4) + baseCycle;
         flipX = this.moveDir > 0;
       }
     }
@@ -669,12 +797,12 @@ export class PlayerSystem {
       scaleX: flipX ? -1 : 1,
     });
 
-    // Swap ring flash
+    // Swap ring flash (Pair mode)
     if (this.swapAnimTimer > 0) {
       const p = 1 - this.swapAnimTimer / 14;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = this.isFocused ? this.team.youkaiColor : this.team.accentColor;
+      ctx.strokeStyle = youkai ? this.team.youkaiColor : this.team.accentColor;
       ctx.globalAlpha = 1 - p;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -688,7 +816,7 @@ export class PlayerSystem {
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(this.animFrame * 0.06);
-      ctx.strokeStyle = this.isFocused ? '#f0abfc' : '#fda4af';
+      ctx.strokeStyle = youkai ? '#f0abfc' : '#fda4af';
       ctx.lineWidth = 1.5;
       ctx.globalAlpha = 0.8;
       ctx.beginPath();
@@ -698,7 +826,7 @@ export class PlayerSystem {
       ctx.fillStyle = '#ffffff';
       ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.arc(0, 0, this.team.hitboxRadius + 1.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, this.hitboxRadius + 1.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ff2244';
       ctx.lineWidth = 1.6;
@@ -712,7 +840,6 @@ export class PlayerSystem {
     const prog = b.timer / b.maxTimer;
     ctx.save();
 
-    // Dramatic background darken + spell cut-in portrait (first 90 frames)
     if (b.timer < 95) {
       const fade = b.timer < 15 ? b.timer / 15 : b.timer > 75 ? (95 - b.timer) / 20 : 1;
       ctx.fillStyle = b.isLastSpell ? 'rgba(45, 5, 60, 0.42)' : 'rgba(10, 8, 36, 0.32)';
@@ -726,7 +853,6 @@ export class PlayerSystem {
         scaleY: 0.72,
       });
 
-      // Player Spell Card Banner positioned cleanly above the bottom-left Phantom Gauge
       ctx.globalAlpha = fade;
       ctx.fillStyle = 'rgba(12, 6, 30, 0.84)';
       ctx.fillRect(10, FIELD_H - 64, FIELD_W - 20, 28);
@@ -742,10 +868,8 @@ export class PlayerSystem {
       );
     }
 
-    // Team-specific bomb visual!
     ctx.globalCompositeOperation = 'lighter';
     if (b.teamId === 1 && !b.isYoukai) {
-      // MARISA MASTER SPARK / FINAL SPARK!!
       const beamW = (b.isLastSpell ? 150 : 115) * Math.sin(Math.min(1, prog * 1.15) * Math.PI);
       const grad = ctx.createLinearGradient(this.x - beamW, 0, this.x + beamW, 0);
       grad.addColorStop(0, 'rgba(255,60,180,0)');
@@ -756,7 +880,6 @@ export class PlayerSystem {
       ctx.fillStyle = grad;
       ctx.fillRect(this.x - beamW, 0, beamW * 2, this.y);
     } else {
-      // Multi-ring expanding Danmaku Spell Seal (Fantasy Seal, Quadruple Barrier, Scarlet Meister, Ghastly Dream)
       const count = b.isLastSpell ? 8 : 6;
       const rad = 30 + prog * 210;
       for (let k = 0; k < count; k++) {

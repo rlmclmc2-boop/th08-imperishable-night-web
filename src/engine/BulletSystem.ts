@@ -555,7 +555,7 @@ export class BulletSystem {
     }
   }
 
-  update(playerX: number, playerY: number, isFocused: boolean): void {
+  update(playerX: number, playerY: number, isFocused: boolean, canPocCollect = true, extraPullRadius = 0): void {
     if (this.reisenIllusionTimer > 0) this.reisenIllusionTimer--;
 
     let activeCount = 0;
@@ -685,9 +685,9 @@ export class BulletSystem {
       }
     }
 
-    // Items
-    const autoCollect = playerY <= POC_Y;
-    const pullRadius = isFocused ? 76 : 42;
+    // Items (Authentic TH08 PoC: Full Power OR Focused OR Marisa unfocused; Sakuya gets wider pull radius!)
+    const autoCollect = canPocCollect && playerY <= POC_Y;
+    const pullRadius = (isFocused ? 76 : 44) + extraPullRadius;
     for (let i = 0; i < MAX_ITEMS; i++) {
       const it = this.items[i];
       if (!it.active) continue;

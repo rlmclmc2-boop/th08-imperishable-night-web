@@ -33,6 +33,47 @@ export const DIFFICULTY_COLORS: Record<Difficulty, string> = {
 };
 
 export type TeamId = 0 | 1 | 2 | 3;
+export type SoloMode = 'pair' | 'human' | 'youkai';
+
+export interface CharacterSelection {
+  teamId: TeamId;
+  soloMode: SoloMode;
+}
+
+export interface ShtShotSpec {
+  fr: number;  // fire rate (frames)
+  sd: number;  // start delay (frames)
+  ox: number;  // offset X
+  oy: number;  // offset Y
+  hw: number;  // hitbox W
+  hh: number;  // hitbox H
+  ang: number; // launch angle (rad)
+  spd: number; // speed px/frame
+  dmg: number; // exact TH08 damage
+  gs: number;  // gauge shift (out of maxGauge=8000)
+  opt: number; // 0 = player body, 1..4 = familiar/option slot
+  st: number;  // shot type (0=normal, 1=homing, 5=alice laser, 6=remilia bat)
+  anm: number; // anm sprite id
+  sfx: number; // sfx id (-1 = silent)
+}
+
+export interface ShtPowerTier {
+  maxPower: number;
+  shots: ShtShotSpec[];
+}
+
+export interface ShtCharData {
+  hitbox: number;
+  deathbomb: number;
+  grazeRadius: number;
+  pocY: number;
+  maxGauge: number;
+  moveSpeed: number;
+  focusSpeed: number;
+  tiers: ShtPowerTier[];
+}
+
+export type ShtDataMap = Record<string, ShtCharData>;
 
 export interface TeamInfo {
   id: TeamId;
@@ -44,12 +85,15 @@ export interface TeamInfo {
   humanTitle: string;
   youkaiTitle: string;
   anmKey: string;
+  humanShtKey: string;
+  youkaiShtKey: string;
   humanFaceAnm: string;
   youkaiFaceAnm: string;
   humanSpeed: number;
   youkaiSpeed: number;
   hitboxRadius: number;
   grazeRadius: number;
+  deathbombFrames: number;
   humanBombName: string;
   youkaiBombName: string;
   lastSpellHuman: string;
@@ -71,12 +115,15 @@ export const TEAMS: TeamInfo[] = [
     humanTitle: '乐园的巫女',
     youkaiTitle: '境界的妖怪',
     anmKey: 'player00',
+    humanShtKey: 'ply00a',
+    youkaiShtKey: 'ply00as',
     humanFaceAnm: 'face_rm00',
     youkaiFaceAnm: 'face_yk00',
-    humanSpeed: 4.5,
+    humanSpeed: 4.0,
     youkaiSpeed: 2.0,
-    hitboxRadius: 2.2,
-    grazeRadius: 20,
+    hitboxRadius: 2.0,
+    grazeRadius: 24,
+    deathbombFrames: 18,
     humanBombName: '灵符「梦想妙珠」',
     youkaiBombName: '境符「四重结界」',
     lastSpellHuman: '神灵「梦想封印　瞬」',
@@ -96,12 +143,15 @@ export const TEAMS: TeamInfo[] = [
     humanTitle: '普通的黑魔术少女',
     youkaiTitle: '七色的人偶师',
     anmKey: 'player01',
+    humanShtKey: 'ply01a',
+    youkaiShtKey: 'ply01as',
     humanFaceAnm: 'face_mr00',
     youkaiFaceAnm: 'face_al00',
-    humanSpeed: 5.2,
-    youkaiSpeed: 2.3,
+    humanSpeed: 5.0,
+    youkaiSpeed: 2.2,
     hitboxRadius: 3.0,
-    grazeRadius: 22,
+    grazeRadius: 24,
+    deathbombFrames: 10,
     humanBombName: '恋符「极限火花」',
     youkaiBombName: '魔符「狡猾的献祭」',
     lastSpellHuman: '魔炮「终极火花」',
@@ -121,12 +171,15 @@ export const TEAMS: TeamInfo[] = [
     humanTitle: '红魔馆的女仆',
     youkaiTitle: '永远幼小的鲜红之月',
     anmKey: 'player02',
+    humanShtKey: 'ply02a',
+    youkaiShtKey: 'ply02as',
     humanFaceAnm: 'face_sk00',
     youkaiFaceAnm: 'face_rs00',
-    humanSpeed: 4.8,
-    youkaiSpeed: 2.2,
+    humanSpeed: 4.0,
+    youkaiSpeed: 2.3,
     hitboxRadius: 3.0,
-    grazeRadius: 22,
+    grazeRadius: 24,
+    deathbombFrames: 10,
     humanBombName: '幻符「杀人玩偶」',
     youkaiBombName: '红符「不夜城红色」',
     lastSpellHuman: '幻葬「夜雾的幻影杀人鬼」',
@@ -146,12 +199,15 @@ export const TEAMS: TeamInfo[] = [
     humanTitle: '半人半灵的庭师',
     youkaiTitle: '华胥的亡灵',
     anmKey: 'player03',
+    humanShtKey: 'ply03a',
+    youkaiShtKey: 'ply03as',
     humanFaceAnm: 'face_ym00',
     youkaiFaceAnm: 'face_yy00',
-    humanSpeed: 4.7,
-    youkaiSpeed: 1.8,
+    humanSpeed: 5.0,
+    youkaiSpeed: 1.9,
     hitboxRadius: 3.0,
-    grazeRadius: 22,
+    grazeRadius: 24,
+    deathbombFrames: 12,
     humanBombName: '人符「现世斩」',
     youkaiBombName: '死符「醉生梦死」',
     lastSpellHuman: '人鬼「未来永劫斩」',
@@ -424,6 +480,24 @@ export interface SpellCardMeta {
   diffMask?: number;
   diff?: Difficulty;
 }
+
+export interface LastWordStageOverride {
+  bossName: string;
+  enmAnm: string;
+  bossFaceAnm: string;
+  bgm: string;
+  stageKey: StageKey;
+}
+
+// Boss sprite/portrait/BGM overrides for the 6 playable-character Last Words (IDs 216..221)
+export const LAST_WORD_OVERRIDES: Record<string, LastWordStageOverride> = {
+  ecldata_sk: { bossName: '十六夜 咲夜', enmAnm: 'player02', bossFaceAnm: 'face_sk00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_ym: { bossName: '魂魄 妖梦', enmAnm: 'player03', bossFaceAnm: 'face_ym00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_al: { bossName: '爱丽丝·玛格特罗依德', enmAnm: 'player01', bossFaceAnm: 'face_al00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_rm: { bossName: '蕾米莉亚·斯卡蕾特', enmAnm: 'player02', bossFaceAnm: 'face_rs00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_yy: { bossName: '西行寺 幽幽子', enmAnm: 'player03', bossFaceAnm: 'face_yy00', bgm: 'th08_17', stageKey: 'ex' },
+  ecldata_yk: { bossName: '八云 紫', enmAnm: 'player00', bossFaceAnm: 'face_yk00', bgm: 'th08_17', stageKey: 'ex' },
+};
 
 export interface BgmTrackMeta {
   id: number;

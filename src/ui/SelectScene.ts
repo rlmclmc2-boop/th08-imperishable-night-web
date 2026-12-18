@@ -5,12 +5,15 @@ import type { InputManager } from '../engine/InputManager';
 import {
   DIFFICULTY_COLORS,
   DIFFICULTY_SHORT,
+  LAST_WORD_OVERRIDES,
   SCREEN_H,
   SCREEN_W,
   STAGES,
   TEAMS,
+  type CharacterSelection,
   type Difficulty,
   type SaveData,
+  type SoloMode,
   type SpellCardMeta,
   type StageKey,
   type TeamId,
@@ -24,11 +27,14 @@ const DIFF_DESCS: Record<number, { title: string; sub: string }> = {
   4: { title: '附加 (Extra) — 蓬莱的不死鸟', sub: '高难度附加关卡与藤原妹红专属符卡挑战。' },
 };
 
-export type SpellDiffFilter = -1 | Difficulty; // -1 = All
+export type SpellDiffFilter = -1 | Difficulty | 5; // -1 = All, 5 = Last Words (17)
+
+const SOLO_MODES: SoloMode[] = ['pair', 'human', 'youkai'];
 
 export class SelectScene {
   diffCursor: Difficulty = 1;
   teamCursor: TeamId = 0;
+  soloMode: SoloMode = 'pair';
   stageCursor = 0;
   spellCursor = 0;
   spellDiffFilter: SpellDiffFilter = -1;
@@ -47,12 +53,21 @@ export class SelectScene {
     const seen = new Set<string>();
     const list: SpellCardMeta[] = [];
     for (const sc of this.assets.spellCards) {
-      if (!sc.ecl.endsWith('sp')) continue;
-      const key = `${sc.ecl}:${sc.sub}:${sc.diff ?? 0}:${sc.name}`;
+      // Include all stage Spell Practice cards (*sp) AND all 6 standalone character Last Word ECLs (ecldata_*)!
+      if (!sc.ecl.endsWith('sp') && !sc.ecl.startsWith('ecldata_')) continue;
+      const key = `${sc.ecl}:${sc.sub}:${sc.type}:${sc.diff ?? 0}:${sc.name}`;
       if (seen.has(key)) continue;
       seen.add(key);
       list.push(sc);
     }
+    // Sort normal spells first, then the 17 Last Words (type 205..221) in official TH08 order!
+    list.sort((a, b) => {
+      const aLw = a.type >= 205 ? 1 : 0;
+      const bLw = b.type >= 205 ? 1 : 0;
+      if (aLw !== bLw) return aLw - bLw;
+      if (aLw === 1) return a.type - b.type;
+      return 0;
+    });
     this.allSpells = list;
     this.setSpellFilter(-1);
   }
@@ -61,9 +76,12 @@ export class SelectScene {
     this.spellDiffFilter = filter;
     if (filter === -1) {
       this.filteredSpells = this.allSpells;
+    } else if (filter === 5) {
+      this.filteredSpells = this.allSpells.filter((sc) => sc.type >= 205);
     } else {
       const bit = filter === 4 ? 16 : 1 << filter;
       this.filteredSpells = this.allSpells.filter((sc) => {
+        if (sc.type >= 205) return false;
         if (sc.diffMask !== undefined) return (sc.diffMask & bit) !== 0;
         return (sc.diff ?? 1) === filter;
       });
@@ -73,6 +91,7 @@ export class SelectScene {
   }
 
   getStageKeyForSpell(sc: SpellCardMeta): StageKey {
+    if (LAST_WORD_OVERRIDES[sc.ecl]) return LAST_WORD_OVERRIDES[sc.ecl].stageKey;
     if (sc.ecl.startsWith('ecldata1')) return '1';
     if (sc.ecl.startsWith('ecldata2')) return '2';
     if (sc.ecl.startsWith('ecldata3')) return '3';
@@ -101,11 +120,23 @@ export class SelectScene {
     }
   }
 
-  handleCharacterTap(x: number, y: number, onConfirm: (t: TeamId) => void): void {
+  handleCharacterTap(x: number, y: number, onConfirm: (sel: CharacterSelection) => void): void {
+    // 3 Solo/Pair Mode Pills at top of right card (y=74..104)
+    if (y >= 72 && y <= 106 && x >= 285 && x <= 617) {
+      for (let m = 0; m < 3; m++) {
+        const mx = 297 + m * 104;
+        if (x >= mx && x <= mx + 98) {
+          this.soloMode = SOLO_MODES[m];
+          this.audio.playSfx('se_select00', 0.7, 40);
+          return;
+        }
+      }
+    }
+    // Bottom 4 Team Pills (y=365..425)
     if (y >= 365 && y <= 425 && x >= 285 && x <= 617) {
       for (let i = 0; i < 4; i++) {
-        const tx = 305 + i * 76;
-        if (x >= tx - 6 && x <= tx + 68) {
+        const tx = 301 + i * 76;
+        if (x >= tx - 4 && x <= tx + 70) {
           this.teamCursor = i as TeamId;
           this.audio.playSfx('se_select00', 0.7, 40);
           return;
@@ -117,9 +148,9 @@ export class SelectScene {
       this.audio.playSfx('se_select00', 0.7, 40);
       return;
     }
-    if (x >= 285 && x <= 617 && y >= 74 && y <= 364) {
+    if (x >= 285 && x <= 617 && y >= 107 && y <= 364) {
       this.audio.playSfx('se_ok00', 0.85, 50);
-      onConfirm(this.teamCursor);
+      onConfirm({ teamId: this.teamCursor, soloMode: this.soloMode });
       return;
     }
     if (x >= 90 && x < 285 && y > 100 && y < 420) {
@@ -158,12 +189,12 @@ export class SelectScene {
   }
 
   handleSpellPracticeTap(x: number, y: number, onConfirm: (sc: SpellCardMeta) => void): void {
-    // Top difficulty filter pills (y=46..72): All(-1), 0, 1, 2, 3, 4
+    // Top difficulty filter pills (y=46..72): All(-1), 0, 1, 2, 3, 4, LastWord(5)
     if (y >= 44 && y <= 74) {
-      const filters: SpellDiffFilter[] = [-1, 0, 1, 2, 3, 4];
+      const filters: SpellDiffFilter[] = [-1, 0, 1, 2, 3, 4, 5];
       for (let i = 0; i < filters.length; i++) {
-        const tx = 36 + i * 95;
-        if (x >= tx && x <= tx + 88) {
+        const tx = 28 + i * 84;
+        if (x >= tx && x <= tx + 78) {
           this.setSpellFilter(filters[i]);
           this.audio.playSfx('se_select00', 0.7, 40);
           return;
@@ -231,19 +262,29 @@ export class SelectScene {
     }
   }
 
-  updateCharacter(input: InputManager, onConfirm: (t: TeamId) => void, onBack: () => void): void {
+  updateCharacter(input: InputManager, onConfirm: (sel: CharacterSelection) => void, onBack: () => void): void {
     this.tick++;
-    if (input.menuRepeat('left') || input.menuRepeat('up')) {
+    if (input.menuRepeat('left')) {
       this.teamCursor = (((this.teamCursor as number) + 3) % 4) as TeamId;
       this.audio.playSfx('se_select00', 0.7, 40);
     }
-    if (input.menuRepeat('right') || input.menuRepeat('down')) {
+    if (input.menuRepeat('right')) {
       this.teamCursor = (((this.teamCursor as number) + 1) % 4) as TeamId;
+      this.audio.playSfx('se_select00', 0.7, 40);
+    }
+    if (input.menuRepeat('up')) {
+      const idx = (SOLO_MODES.indexOf(this.soloMode) + 2) % 3;
+      this.soloMode = SOLO_MODES[idx];
+      this.audio.playSfx('se_select00', 0.7, 40);
+    }
+    if (input.menuRepeat('down')) {
+      const idx = (SOLO_MODES.indexOf(this.soloMode) + 1) % 3;
+      this.soloMode = SOLO_MODES[idx];
       this.audio.playSfx('se_select00', 0.7, 40);
     }
     if (input.justPressed('shot')) {
       this.audio.playSfx('se_ok00', 0.85, 50);
-      onConfirm(this.teamCursor);
+      onConfirm({ teamId: this.teamCursor, soloMode: this.soloMode });
     }
     if (input.justPressed('bomb') || input.justPressed('pause')) {
       this.audio.playSfx('se_cancel00', 0.75, 50);
@@ -290,14 +331,14 @@ export class SelectScene {
     this.tick++;
     const n = this.filteredSpells.length;
     if (input.menuRepeat('left')) {
-      const filters: SpellDiffFilter[] = [-1, 0, 1, 2, 3, 4];
+      const filters: SpellDiffFilter[] = [-1, 0, 1, 2, 3, 4, 5];
       const idx = (filters.indexOf(this.spellDiffFilter) + filters.length - 1) % filters.length;
       this.setSpellFilter(filters[idx]);
       this.audio.playSfx('se_select00', 0.7, 40);
       return;
     }
     if (input.menuRepeat('right')) {
-      const filters: SpellDiffFilter[] = [-1, 0, 1, 2, 3, 4];
+      const filters: SpellDiffFilter[] = [-1, 0, 1, 2, 3, 4, 5];
       const idx = (filters.indexOf(this.spellDiffFilter) + 1) % filters.length;
       this.setSpellFilter(filters[idx]);
       this.audio.playSfx('se_select00', 0.7, 40);
@@ -372,70 +413,117 @@ export class SelectScene {
 
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.font = 'bold 22px "PingFang SC", "Microsoft YaHei", serif';
+    ctx.font = 'bold 21px "PingFang SC", "Microsoft YaHei", serif';
     ctx.fillStyle = '#f5d0fe';
-    ctx.fillText(`自机组合选择（${diffLabel}）`, SCREEN_W / 2, 42);
+    ctx.fillText(`自机选择：4 组双人 / 8 名单人（${diffLabel}）`, SCREEN_W / 2, 40);
 
     const bob = Math.sin(this.tick * 0.05) * 4;
-    sprites.drawSprite(ctx, team.youkaiFaceAnm, 0, 198, 272 - bob, {
-      scaleX: 0.8,
-      scaleY: 0.8,
-      alpha: 0.94,
-    });
-    sprites.drawSprite(ctx, team.humanFaceAnm, 0, 108, 294 + bob, {
-      scaleX: 0.8,
-      scaleY: 0.8,
-    });
+    if (this.soloMode !== 'human') {
+      sprites.drawSprite(ctx, team.youkaiFaceAnm, 0, this.soloMode === 'youkai' ? 148 : 198, 272 - bob, {
+        scaleX: this.soloMode === 'youkai' ? 0.88 : 0.8,
+        scaleY: this.soloMode === 'youkai' ? 0.88 : 0.8,
+        alpha: 0.96,
+      });
+    }
+    if (this.soloMode !== 'youkai') {
+      sprites.drawSprite(ctx, team.humanFaceAnm, 0, this.soloMode === 'human' ? 148 : 108, 294 + bob, {
+        scaleX: this.soloMode === 'human' ? 0.88 : 0.8,
+        scaleY: this.soloMode === 'human' ? 0.88 : 0.8,
+        alpha: 1.0,
+      });
+    }
 
     const rx = 285;
-    const ry = 74;
+    const ry = 70;
     const rw = 332;
-    const rh = 342;
-    ctx.fillStyle = 'rgba(14, 8, 28, 0.85)';
+    const rh = 352;
+    ctx.fillStyle = 'rgba(14, 8, 28, 0.86)';
     ctx.fillRect(rx, ry, rw, rh);
-    ctx.strokeStyle = team.accentColor;
+    ctx.strokeStyle = this.soloMode === 'youkai' ? team.youkaiColor : team.accentColor;
     ctx.lineWidth = 1.6;
     ctx.strokeRect(rx, ry, rw, rh);
 
+    // 3 Mode Pills: Dual Team / Solo Human / Solo Youkai
+    const modeLabels: [SoloMode, string, string][] = [
+      ['pair', '双人组队', '#fde047'],
+      ['human', `单人·${team.humanNameJa.split(/[ ·]/)[0]}`, team.accentColor],
+      ['youkai', `单人·${team.youkaiNameJa.split(/[ ·]/)[0]}`, team.youkaiColor],
+    ];
+    for (let m = 0; m < 3; m++) {
+      const [modeVal, label, col] = modeLabels[m];
+      const sel = this.soloMode === modeVal;
+      const mx = rx + 12 + m * 104;
+      const my = ry + 8;
+      ctx.fillStyle = sel ? col : 'rgba(255,255,255,0.1)';
+      ctx.fillRect(mx, my, 98, 22);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = sel ? '#090412' : '#e2e8f0';
+      ctx.fillText(label, mx + 49, my + 15);
+    }
+
     ctx.textAlign = 'left';
-    ctx.font = 'bold 19px "PingFang SC", "Microsoft YaHei", serif';
+    ctx.font = 'bold 18px "PingFang SC", "Microsoft YaHei", serif';
     ctx.fillStyle = '#fde68a';
-    ctx.fillText(team.teamNameJa, rx + 16, ry + 32);
+    const headline =
+      this.soloMode === 'pair'
+        ? team.teamNameJa
+        : this.soloMode === 'human'
+          ? `单人出击 · ${team.humanNameJa}`
+          : `单人出击 · ${team.youkaiNameJa}`;
+    ctx.fillText(headline, rx + 16, ry + 56);
     ctx.font = '11px sans-serif';
     ctx.fillStyle = '#c4b5fd';
-    ctx.fillText('点击此信息卡或按 Z 立即出击 ▶', rx + 16, ry + 50);
+    ctx.fillText('点击下方卡片或按 Z 立即出击 ▶（↑↓切换双人/单人）', rx + 16, ry + 73);
 
+    const humanAlpha = this.soloMode === 'youkai' ? 0.32 : 1;
+    const youkaiAlpha = this.soloMode === 'human' ? 0.32 : 1;
+
+    ctx.save();
+    ctx.globalAlpha = humanAlpha;
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    ctx.fillRect(rx + 12, ry + 62, rw - 24, 78);
-    ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillRect(rx + 12, ry + 82, rw - 24, 72);
+    ctx.font = 'bold 13px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = team.accentColor;
-    ctx.fillText(`人类（高速）：${team.humanNameJa}`, rx + 20, ry + 82);
+    ctx.fillText(`人类：${team.humanNameJa}（移速 ${team.humanSpeed.toFixed(1)}）`, rx + 20, ry + 101);
     ctx.font = '11px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(`符卡：${team.humanBombName}`, rx + 20, ry + 104);
+    ctx.fillText(`符卡：${team.humanBombName}`, rx + 20, ry + 121);
     ctx.fillStyle = '#fde047';
-    ctx.fillText(`决死符卡：${team.lastSpellHuman}`, rx + 20, ry + 124);
+    ctx.fillText(
+      this.soloMode === 'human' ? '单人规则：1雷决死 · 锁定人类妖率槽' : `决死符卡：${team.lastSpellHuman}`,
+      rx + 20,
+      ry + 141,
+    );
+    ctx.restore();
 
+    ctx.save();
+    ctx.globalAlpha = youkaiAlpha;
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    ctx.fillRect(rx + 12, ry + 148, rw - 24, 78);
-    ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillRect(rx + 12, ry + 162, rw - 24, 72);
+    ctx.font = 'bold 13px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = team.youkaiColor;
-    ctx.fillText(`妖怪（低速 Shift）：${team.youkaiNameJa}`, rx + 20, ry + 168);
+    ctx.fillText(`妖怪：${team.youkaiNameJa}（低速 ${team.youkaiSpeed.toFixed(1)}）`, rx + 20, ry + 181);
     ctx.font = '11px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(`符卡：${team.youkaiBombName}`, rx + 20, ry + 190);
+    ctx.fillText(`符卡：${team.youkaiBombName}`, rx + 20, ry + 201);
     ctx.fillStyle = '#f0abfc';
-    ctx.fillText(`决死符卡：${team.lastSpellYoukai}`, rx + 20, ry + 210);
+    ctx.fillText(
+      this.soloMode === 'youkai' ? '单人规则：1雷决死 · 穿使魔 · 锁定妖怪槽' : `决死符卡：${team.lastSpellYoukai}`,
+      rx + 20,
+      ry + 221,
+    );
+    ctx.restore();
 
     ctx.font = '12px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#e2e8f0';
-    this.drawWrappedText(ctx, team.descJa, rx + 16, ry + 248, rw - 32, 18);
+    this.drawWrappedText(ctx, team.descJa, rx + 16, ry + 254, rw - 32, 17);
 
     const shortNames = ['结界组', '咏唱组', '红魔组', '幽冥组'];
     for (let i = 0; i < 4; i++) {
       const sel = i === this.teamCursor;
       const tx = rx + 16 + i * 76;
-      const ty = ry + rh - 34;
+      const ty = ry + rh - 32;
       ctx.fillStyle = sel ? TEAMS[i].accentColor : 'rgba(255,255,255,0.12)';
       ctx.fillRect(tx, ty, 68, 22);
       ctx.textAlign = 'center';
@@ -444,7 +532,7 @@ export class SelectScene {
       ctx.fillText(shortNames[i], tx + 34, ty + 15);
     }
 
-    this.drawFooterHint(ctx, '←→ / 点下方标签切换组合 · Z / 点右侧卡片出击 · X 返回');
+    this.drawFooterHint(ctx, '←→ 切组合 · ↑↓ / 点顶部切双人或8名单人 · Z 出击 · X 返回');
     ctx.restore();
   }
 
@@ -506,27 +594,28 @@ export class SelectScene {
     ctx.fillStyle = '#fde047';
     ctx.fillText(`符卡练习（当前筛选 ${this.filteredSpells.length} 张）`, SCREEN_W / 2, 34);
 
-    // Top Difficulty Filter Bar!
+    // Top Difficulty Filter Bar (including all 17 Last Words!)
     const filters: { val: SpellDiffFilter; label: string; color: string }[] = [
-      { val: -1, label: '全部难度', color: '#e2e8f0' },
+      { val: -1, label: '全部', color: '#e2e8f0' },
       { val: 0, label: '简单', color: DIFFICULTY_COLORS[0] },
       { val: 1, label: '普通', color: DIFFICULTY_COLORS[1] },
       { val: 2, label: '困难', color: DIFFICULTY_COLORS[2] },
       { val: 3, label: '疯狂', color: DIFFICULTY_COLORS[3] },
       { val: 4, label: '附加', color: DIFFICULTY_COLORS[4] },
+      { val: 5, label: '终符LW', color: '#f472b6' },
     ];
     for (let i = 0; i < filters.length; i++) {
       const f = filters[i];
       const sel = this.spellDiffFilter === f.val;
-      const tx = 36 + i * 95;
+      const tx = 28 + i * 84;
       ctx.fillStyle = sel ? 'rgba(91, 33, 182, 0.88)' : 'rgba(18, 10, 36, 0.78)';
-      ctx.fillRect(tx, 46, 88, 24);
+      ctx.fillRect(tx, 46, 78, 24);
       ctx.strokeStyle = sel ? f.color : 'rgba(180,150,230,0.28)';
       ctx.lineWidth = sel ? 1.8 : 1;
-      ctx.strokeRect(tx, 46, 88, 24);
+      ctx.strokeRect(tx, 46, 78, 24);
       ctx.font = sel ? 'bold 12px "PingFang SC", "Microsoft YaHei", sans-serif' : '11px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = sel ? f.color : '#cbd5e1';
-      ctx.fillText(f.label, tx + 44, 62);
+      ctx.fillText(f.label, tx + 39, 62);
     }
 
     const visibleRows = 11;
@@ -540,30 +629,32 @@ export class SelectScene {
       const by = 80 + row * 31;
       const stgKey = this.getStageKeyForSpell(sc);
       const rec = this.save.spellRecords[`${stgKey}:${sc.name}`];
+      const isLw = sc.type >= 205;
       const d: Difficulty = sc.diff ?? 1;
 
-      ctx.fillStyle = sel ? 'rgba(91, 33, 182, 0.85)' : 'rgba(14, 8, 28, 0.72)';
+      ctx.fillStyle = sel ? 'rgba(91, 33, 182, 0.85)' : isLw ? 'rgba(42, 10, 48, 0.74)' : 'rgba(14, 8, 28, 0.72)';
       ctx.fillRect(bx, by, bw, 27);
       if (sel) {
-        ctx.strokeStyle = '#fde047';
+        ctx.strokeStyle = isLw ? '#f472b6' : '#fde047';
         ctx.strokeRect(bx, by, bw, 27);
       }
 
-      // Difficulty pill tag
+      // Difficulty / Last Word pill tag
       ctx.textAlign = 'left';
       ctx.font = 'bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = DIFFICULTY_COLORS[d];
-      ctx.fillText(`[${DIFFICULTY_SHORT[d]}]`, bx + 8, by + 18);
+      ctx.fillStyle = isLw ? '#f472b6' : DIFFICULTY_COLORS[d];
+      ctx.fillText(isLw ? '[终符]' : `[${DIFFICULTY_SHORT[d]}]`, bx + 8, by + 18);
 
       ctx.font = sel ? 'bold 13px "PingFang SC", "Microsoft YaHei", sans-serif' : '13px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = sel ? '#fde047' : '#f1f5f9';
+      ctx.fillStyle = sel ? '#fde047' : isLw ? '#fbcfe8' : '#f1f5f9';
       ctx.fillText(sc.name, bx + 56, by + 18, bw - 180);
 
       ctx.textAlign = 'right';
       ctx.font = '11px monospace';
       ctx.fillStyle = rec && rec.captured > 0 ? '#4ade80' : '#94a3b8';
       const capStr = rec ? `收 ${rec.captured}/${rec.seen}` : '收 0/0';
-      ctx.fillText(`[${stgKey.toUpperCase()}面] ${capStr}`, bx + bw - 10, by + 18);
+      const tagLabel = isLw ? `LW#${sc.type - 204}` : `${stgKey.toUpperCase()}面`;
+      ctx.fillText(`[${tagLabel}] ${capStr}`, bx + bw - 10, by + 18);
     }
 
     ctx.fillStyle = 'rgba(20, 12, 42, 0.82)';

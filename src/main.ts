@@ -7,10 +7,12 @@ import {
   DIFFICULTY_NAMES,
   SCREEN_H,
   SCREEN_W,
+  type CharacterSelection,
   type Difficulty,
   type PlayMode,
   type SaveData,
   type SceneType,
+  type SoloMode,
   type SpellCardMeta,
   type StageKey,
   type TeamId,
@@ -122,6 +124,7 @@ async function bootstrap(): Promise<void> {
   let pendingMode: PlayMode = 'story';
   let chosenDiff: Difficulty = 1;
   let chosenTeam: TeamId = 0;
+  let chosenSolo: SoloMode = 'pair';
 
   const hud = new HudRenderer();
   const selectScene = new SelectScene(assets, audio, save);
@@ -171,14 +174,15 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  const startFromCharacter = (t: TeamId) => {
-    chosenTeam = t;
+  const startFromCharacter = (sel: CharacterSelection) => {
+    chosenTeam = sel.teamId;
+    chosenSolo = sel.soloMode;
     if (pendingMode === 'story') {
       scene = 'gameplay';
-      void game.startRun('story', chosenDiff, chosenTeam, '1');
+      void game.startRun('story', chosenDiff, chosenTeam, '1', undefined, chosenSolo);
     } else if (pendingMode === 'extra') {
       scene = 'gameplay';
-      void game.startRun('extra', 4, chosenTeam, 'ex');
+      void game.startRun('extra', 4, chosenTeam, 'ex', undefined, chosenSolo);
     } else if (pendingMode === 'practice') {
       selectScene.diffCursor = chosenDiff > 3 ? 1 : chosenDiff;
       scene = 'stage_practice';
@@ -221,7 +225,7 @@ async function bootstrap(): Promise<void> {
           },
           (stgKey) => {
             scene = 'gameplay';
-            void game.startRun('practice', chosenDiff, chosenTeam, stgKey);
+            void game.startRun('practice', chosenDiff, chosenTeam, stgKey, undefined, chosenSolo);
           },
         );
         break;
@@ -230,7 +234,7 @@ async function bootstrap(): Promise<void> {
           const stgKey = selectScene.getStageKeyForSpell(sc);
           const spDiff = sc.diff ?? (chosenDiff > 4 ? 1 : chosenDiff);
           scene = 'gameplay';
-          void game.startRun('spell', spDiff, chosenTeam, stgKey, sc);
+          void game.startRun('spell', spDiff, chosenTeam, stgKey, sc, chosenSolo);
         });
         break;
       case 'music_room':
@@ -387,7 +391,7 @@ async function bootstrap(): Promise<void> {
           },
           (stgKey: StageKey) => {
             scene = 'gameplay';
-            void game.startRun('practice', chosenDiff, chosenTeam, stgKey);
+            void game.startRun('practice', chosenDiff, chosenTeam, stgKey, undefined, chosenSolo);
           },
           () => {
             scene = 'character';
@@ -401,7 +405,7 @@ async function bootstrap(): Promise<void> {
             const stgKey = selectScene.getStageKeyForSpell(sc);
             const spDiff = sc.diff ?? chosenDiff;
             scene = 'gameplay';
-            void game.startRun('spell', spDiff, chosenTeam, stgKey, sc);
+            void game.startRun('spell', spDiff, chosenTeam, stgKey, sc, chosenSolo);
           },
           () => {
             scene = 'character';

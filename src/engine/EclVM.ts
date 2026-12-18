@@ -106,6 +106,7 @@ export interface EclEnemy {
   autoFireTimer: number;
   noAutoFire: boolean;
   laserId: number;
+  rankSpeedBoost: number;
 }
 
 export interface ActiveSpellInfo {
@@ -120,6 +121,7 @@ export interface ActiveSpellInfo {
   timerFrames: number;
   maxTimerFrames: number;
   failed: boolean;
+  isTimeoutSpell: boolean;
   cutInTimer: number;
 }
 
@@ -166,6 +168,7 @@ export class EclVM {
   stageTick = 0;
 
   spell: ActiveSpellInfo = this.emptySpell();
+  isLastSpellActive = false;
   private lastSpellMode = false;
 
   private emptySpell(): ActiveSpellInfo {
@@ -181,11 +184,12 @@ export class EclVM {
       timerFrames: 2400,
       maxTimerFrames: 2400,
       failed: false,
+      isTimeoutSpell: false,
       cutInTimer: 0,
     };
   }
 
-  loadStage(ecl: EclData, spellPracticeSub?: number): void {
+  loadStage(ecl: EclData, spellPracticeSub?: number, isLastWord = false): void {
     this.ecl = ecl;
     this.enemies = [];
     this.nextUid = 1;
@@ -193,6 +197,7 @@ export class EclVM {
     this.stageTick = 0;
     this.msgSignals = 0;
     this.spell = this.emptySpell();
+    this.isLastSpellActive = isLastWord;
     this.lastSpellMode = spellPracticeSub !== undefined;
 
     // Pre-scan all subs to identify which ones call op 127 setBoss(slot >= 0)
@@ -219,9 +224,10 @@ export class EclVM {
     }));
 
     if (spellPracticeSub !== undefined) {
-      const boss = this.spawnEnemy(spellPracticeSub, FIELD_CX, 120, 2800, -1, 0, 50000, false, -1);
+      const boss = this.spawnEnemy(spellPracticeSub, FIELD_CX, 128, isLastWord ? 4500 : 2800, -1, 0, 50000, false, -1);
       if (boss) {
         boss.isBoss = true;
+        boss.isBossEntity = true;
         boss.bossSlot = 0;
         boss.anmFile = 'stage';
         boss.anmScript = 0;
@@ -253,6 +259,35 @@ export class EclVM {
       this.spell.failed = true;
       this.spell.currentBonus = 0;
     }
+  }
+
+  // Authentic TH08 Last Spell / Imperishable Shooting hit rule (op 176 playerNullify):
+  // Getting hit does NOT cost a life or power; it immediately fails and ends the Last Spell!
+  failLastSpellByPlayerHit(ctx: EclContext): boolean {
+    if (!this.isLastSpellActive) return false;
+    const boss = this.getActiveBoss();
+    this.isLastSpellActive = false;
+    this.markSpellFailed();
+    ctx.audio.playSfx('se_pldead00', 0.9, 100);
+    ctx.bullets.spawnBurst(ctx.playerX, ctx.playerY, '#f0abfc', 20, true);
+    ctx.bullets.cancelBullets(false);
+    if (boss) {
+      if (this.spell.active) {
+        ctx.onSpellEnded({ ...this.spell }, false);
+        this.spell.active = false;
+      }
+      ctx.onMystiaBlindness(false);
+      this.clearBossLasers(boss.uid, ctx);
+      this.killFamiliarsOf(boss.uid, ctx);
+      if (boss.interruptSub >= 0 && !this.lastSpellMode) {
+        const nextSub = boss.interruptSub;
+        boss.interruptSub = -1;
+        this.transitionBossSub(boss, nextSub, ctx);
+      } else {
+        boss.active = false;
+      }
+    }
+    return true;
   }
 
   // Official TH08 stage clear when dialogue starts or a Boss enters!
@@ -523,6 +558,7 @@ export class EclVM {
     boss.autoFireInterval = 0;
     boss.autoFireTimer = 0;
     boss.noAutoFire = false;
+    boss.rankSpeedBoost = 0;
     boss.moveDuration = 0;
     boss.circleActive = false;
     boss.speed = 0;
@@ -653,6 +689,7 @@ export class EclVM {
       autoFireTimer: 0,
       noAutoFire: false,
       laserId: 0,
+      rankSpeedBoost: 0,
     };
     this.enemies.push(e);
     return e;
@@ -688,7 +725,7 @@ export class EclVM {
     }
 
     if (e.life <= 0) {
-      if ((e.isBoss || e.isBossEntity) && e.interruptSub >= 0) {
+      if ((e.isBoss || e.isBossEntity) && e.interruptSub >= 0 && !this.lastSpellMode) {
         const nextSub = e.interruptSub;
         e.interruptSub = -1;
         this.handleBossPhaseInterrupt(e, nextSub, true, true, ctx);
@@ -708,10 +745,12 @@ export class EclVM {
     ctx: EclContext,
   ): void {
     if (this.spell.active && e.isBoss) {
-      const captured = defeatedByDamage && !this.spell.failed;
+      // Authentic TH08: normal spells capture by damage; timeout/survival spells (op 155) capture by surviving to 0s!
+      const captured = (defeatedByDamage || this.spell.isTimeoutSpell) && !this.spell.failed;
       ctx.onSpellEnded({ ...this.spell }, captured);
       this.spell.active = false;
     }
+    this.isLastSpellActive = false;
     ctx.onMystiaBlindness(false);
     this.clearBossLasers(e.uid, ctx);
     this.killFamiliarsOf(e.uid, ctx);
@@ -789,6 +828,7 @@ export class EclVM {
           ctx.onSpellEnded({ ...this.spell }, !this.spell.failed);
           this.spell.active = false;
         }
+        this.isLastSpellActive = false;
         ctx.onMystiaBlindness(false);
         this.killFamiliarsOf(e.uid, ctx);
         ctx.bullets.cancelBullets(true);
@@ -841,6 +881,20 @@ export class EclVM {
       const targetSub = e.timerThresholdSub;
       e.timerThreshold = -1;
       e.timerThresholdSub = -1;
+      if (this.lastSpellMode) {
+        // In Spell Practice / Last Word, timeout ends this single spell cleanly!
+        if (this.spell.active && e.isBoss) {
+          const captured = this.spell.isTimeoutSpell && !this.spell.failed;
+          ctx.onSpellEnded({ ...this.spell }, captured);
+          this.spell.active = false;
+        }
+        this.isLastSpellActive = false;
+        this.clearBossLasers(e.uid, ctx);
+        this.killFamiliarsOf(e.uid, ctx);
+        ctx.bullets.cancelBullets(true);
+        e.active = false;
+        return;
+      }
       this.handleBossPhaseInterrupt(e, targetSub, false, false, ctx);
     }
 
@@ -1505,6 +1559,7 @@ export class EclVM {
           timerFrames,
           maxTimerFrames: timerFrames,
           failed: false,
+          isTimeoutSpell: false,
           cutInTimer: 95,
         };
         ctx.bullets.cancelBullets(true);
@@ -1608,10 +1663,18 @@ export class EclVM {
       case 148:
         e.bossLivesRemaining = Math.max(0, Math.round(arg(0)));
         break;
+      case 152: {
+        // Authentic TH08 op 152 etRankBoost(spdMin, spdMax, ...): scales bullet speed slightly by difficulty
+        const sMin = arg(0);
+        const sMax = arg(1);
+        const rankT = Math.min(1, ctx.diff / 3);
+        e.rankSpeedBoost = Number.isFinite(sMin) && Number.isFinite(sMax) ? sMin + (sMax - sMin) * rankT : 0;
+        break;
+      }
       case 155:
+        // Authentic TH08 op 155 spellTimeout(1): marks active spell as a Survival/Timeout Spell (surviving to 0s captures it!)
         if (this.spell.active) {
-          this.spell.failed = true;
-          this.spell.currentBonus = 0;
+          this.spell.isTimeoutSpell = Math.round(arg(0)) !== 0;
         }
         break;
       case 160:
@@ -1624,6 +1687,10 @@ export class EclVM {
         for (let i = 0; i < Math.min(16, Math.round(arg(0))); i++) {
           ctx.bullets.spawnItem('point', e.x + (Math.random() - 0.5) * 80, e.y + (Math.random() - 0.5) * 40);
         }
+        break;
+      case 176:
+        // Authentic TH08 op 176 playerNullify: activates Boss Last Spell / Last Word rules (no bomb, hit ends spell without losing life)!
+        this.isLastSpellActive = Math.round(arg(0)) !== 0;
         break;
       case 181:
         ctx.onTimeAdd(30);
@@ -1656,7 +1723,7 @@ export class EclVM {
 
     for (let layer = 0; layer < c2; layer++) {
       const layerT = c2 > 1 ? layer / (c2 - 1) : 0;
-      let spd = cfg.speed1 + (cfg.speed2 - cfg.speed1) * layerT;
+      let spd = cfg.speed1 + (cfg.speed2 - cfg.speed1) * layerT + e.rankSpeedBoost;
       if (!Number.isFinite(spd)) spd = 2.0;
       const hasMotionEx = (cfg.flags & (16 | 32 | 64 | 128)) !== 0;
       if (!hasMotionEx && Math.abs(spd) < 0.25) spd = 1.8;

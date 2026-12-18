@@ -1,4 +1,4 @@
-import type { BgmTrackMeta, SpellCardMeta } from '../types';
+import type { BgmTrackMeta, ShtDataMap, SpellCardMeta } from '../types';
 
 export interface AnmSpriteRect {
   img: string | null;
@@ -82,6 +82,7 @@ export class AssetManager {
   bgmManifest: BgmTrackMeta[] = [];
   msgData: MsgFileMap = {};
   spellCards: SpellCardMeta[] = [];
+  shtData: ShtDataMap = {};
 
   private images = new Map<string, HTMLImageElement>();
   private loadingImages = new Map<string, Promise<HTMLImageElement | null>>();
@@ -90,17 +91,19 @@ export class AssetManager {
 
   async init(onProgress?: (pct: number, msg: string) => void): Promise<void> {
     onProgress?.(10, 'Loading ANM Sprite Index...');
-    const [anm, bgm, msg, spells] = await Promise.all([
+    const [anm, bgm, msg, spells, sht] = await Promise.all([
       fetch('./assets/data/anm_index.json').then((r) => r.json()),
       fetch('./assets/data/bgm_manifest.json').then((r) => r.json()),
       fetch('./assets/data/msg_data.json').then((r) => r.json()),
       fetch('./assets/data/spell_cards.json').then((r) => r.json()),
+      fetch('./assets/data/sht_data.json').then((r) => r.json()),
     ]);
 
     this.anmIndex = anm;
     this.bgmManifest = bgm;
     this.msgData = msg;
     this.spellCards = spells;
+    this.shtData = sht;
 
     onProgress?.(45, 'Preloading Core Sprites & UI...');
     const coreAnms = [

@@ -7,12 +7,15 @@ import {
   FIELD_W,
   FIELD_X,
   FIELD_Y,
+  LAST_WORD_OVERRIDES,
+  POC_Y,
   STAGES,
   TEAMS,
   type Difficulty,
   type GameOptions,
   type PlayMode,
   type SaveData,
+  type SoloMode,
   type SpellCardMeta,
   type StageConfig,
   type StageKey,
@@ -56,6 +59,7 @@ export class GameEngine {
   mode: PlayMode = 'story';
   diff: Difficulty = 1;
   teamId: TeamId = 0;
+  soloMode: SoloMode = 'pair';
   stage: StageConfig = STAGES[0];
   subState: GameplaySubState = 'playing';
 
@@ -66,9 +70,12 @@ export class GameEngine {
   pauseCursor = 0;
   routeCursor = 0; // 0 = Final A (Eirin), 1 = Final B (Kaguya)
   gameOverCursor = 0;
+  dawnGameOver = false;
   continuesUsed = 0;
   extendIndex = 0;
-  private readonly extendPoints = [50, 125, 225, 350, 500, 700, 950];
+  // Authentic TH08 1UP Extend thresholds by Point Items!
+  private readonly storyExtendPoints = [50, 125, 200, 300, 450];
+  private readonly extraExtendPoints = [200, 500];
 
   spellPracticeTarget: SpellCardMeta | null = null;
   private stageLoading = false;
@@ -91,12 +98,15 @@ export class GameEngine {
     teamId: TeamId,
     startStageKey: StageKey = '1',
     spellMeta?: SpellCardMeta,
+    soloMode: SoloMode = 'pair',
   ): Promise<void> {
     this.mode = mode;
     this.diff = mode === 'extra' ? 4 : diff;
     this.teamId = teamId;
+    this.soloMode = soloMode;
     this.continuesUsed = 0;
     this.extendIndex = 0;
+    this.dawnGameOver = false;
     this.spellPracticeTarget = spellMeta ?? null;
     this.subState = 'playing';
     this.clearSummary = null;
@@ -107,8 +117,9 @@ export class GameEngine {
     const bombs = mode === 'spell' ? 0 : opts.startingBombs;
     const fullPower = mode === 'practice' || mode === 'spell' || startStageKey !== '1';
 
-    this.player.reset(teamId, lives, bombs, fullPower);
-    this.gauge.resetRun();
+    this.player.setShtData(this.assets.shtData);
+    this.player.reset(teamId, lives, bombs, fullPower, soloMode);
+    this.gauge.resetRun(soloMode);
 
     const stg = STAGES.find((s) => s.key === startStageKey) ?? STAGES[0];
     await this.loadStage(stg, spellMeta);
@@ -116,7 +127,18 @@ export class GameEngine {
 
   private async loadStage(stg: StageConfig, spellMeta?: SpellCardMeta): Promise<void> {
     this.stageLoading = true;
-    this.stage = stg;
+    const lwOverride = spellMeta ? LAST_WORD_OVERRIDES[spellMeta.ecl] : undefined;
+    const effectiveStage: StageConfig = lwOverride
+      ? {
+          ...stg,
+          bossNameJa: lwOverride.bossName,
+          bossNameEn: lwOverride.bossName,
+          enmAnm: lwOverride.enmAnm,
+          bossFaceAnm: lwOverride.bossFaceAnm,
+          bossBgm: lwOverride.bgm,
+        }
+      : stg;
+    this.stage = effectiveStage;
     this.bullets.clearAll();
     this.player.resetPositionForStage();
     this.msg.active = false;
@@ -126,31 +148,37 @@ export class GameEngine {
     this.mystiaBlindAlpha = 0;
 
     // Preload stage-specific ANM sheets & ECL/STD files
-    const eclName = spellMeta ? spellMeta.ecl : stg.eclFile;
+    const eclName = spellMeta ? spellMeta.ecl : effectiveStage.eclFile;
     const [eclData, stdData] = await Promise.all([
       this.assets.loadEcl(eclName),
-      this.assets.loadStd(stg.stdFile),
-      this.assets.preloadAnm(stg.bgAnm),
-      this.assets.preloadAnm(stg.enmAnm),
-      this.assets.preloadAnm(stg.bossFaceAnm),
+      this.assets.loadStd(effectiveStage.stdFile),
+      this.assets.preloadAnm(effectiveStage.bgAnm),
+      this.assets.preloadAnm(effectiveStage.enmAnm),
+      this.assets.preloadAnm(effectiveStage.bossFaceAnm),
       this.assets.preloadAnm('face_cdbg'),
     ]);
 
+    const isLastWord = !!(spellMeta && spellMeta.type >= 205);
     // In Spell Practice mode, ensure diff matches the Spell Card's allowed difficulty mask!
     if (spellMeta) {
-      if (spellMeta.diff !== undefined) {
+      if (spellMeta.diff !== undefined && !isLastWord) {
         const mask = spellMeta.diffMask ?? 0x0f;
         const curBit = this.diff === 4 ? 16 : 1 << this.diff;
         if ((mask & curBit) === 0) {
           this.diff = spellMeta.diff;
         }
+      } else if (isLastWord && spellMeta.diffMask === 16) {
+        this.diff = 4;
       }
     }
 
-    this.std.setStage(stg, stdData);
-    this.gauge.startStage(stg.timeQuota[this.diff] ?? 200);
-    this.ecl.loadStage(eclData, spellMeta ? spellMeta.sub : undefined);
-    void this.audio.playBgm(spellMeta ? stg.bossBgm : stg.stageBgm, true);
+    this.std.setStage(effectiveStage, stdData);
+    this.gauge.startStage(effectiveStage.timeQuota[this.diff] ?? 200);
+    this.ecl.loadStage(eclData, spellMeta ? spellMeta.sub : undefined, isLastWord);
+    void this.audio.playBgm(
+      spellMeta ? (isLastWord ? 'th08_17' : effectiveStage.bossBgm) : effectiveStage.stageBgm,
+      true,
+    );
     this.stageLoading = false;
   }
 
@@ -196,8 +224,9 @@ export class GameEngine {
     // 2. Update 3D background
     this.std.update(this.ecl.spell.active);
 
-    // 3. Update Player
+    // 3. Update Player (Bomb blocked during authentic Boss Last Spell / Last Word!)
     const wasBombing = this.player.bomb.active;
+    const bombBlocked = this.ecl.isLastSpellActive || this.mode === 'spell';
     this.player.update(
       input,
       this.audio,
@@ -205,6 +234,7 @@ export class GameEngine {
       this.gauge,
       this.ecl.enemies,
       this.msg.active,
+      bombBlocked,
       () => this.onPlayerDeath(),
     );
     if (!wasBombing && this.player.bomb.active) {
@@ -215,8 +245,16 @@ export class GameEngine {
     const eclCtx = this.makeEclContext();
     this.ecl.update(eclCtx);
 
-    // 5. Update Bullets, Lasers, Items, Particles
-    this.bullets.update(this.player.x, this.player.y, this.player.isFocused);
+    // 5. Update Bullets, Lasers, Items, Particles (Authentic TH08 PoC & Sakuya pull radius!)
+    const canPocCollect =
+      this.player.power >= 128 || this.player.isFocused || this.player.isMarisaHuman;
+    this.bullets.update(
+      this.player.x,
+      this.player.y,
+      this.player.isFocused,
+      canPocCollect,
+      this.player.extraItemPullRadius,
+    );
 
     // 6. Resolve Combat Collisions (completely paused during dialogue so player is 100% safe!)
     if (!this.msg.active) {
@@ -233,7 +271,7 @@ export class GameEngine {
       stage: this.stage,
       playerX: this.player.x,
       playerY: this.player.y,
-      playerIsYoukai: this.player.isFocused,
+      playerIsYoukai: this.player.isYoukaiActive,
       timeQuotaMet: this.gauge.stageTimeOrbs >= this.gauge.stageQuota,
       isDialogueActive: () => this.msg.active,
       bullets: this.bullets,
@@ -304,11 +342,25 @@ export class GameEngine {
     };
   }
 
+  private handlePlayerHit(eclCtx: ReturnType<GameEngine['makeEclContext']>): void {
+    // Authentic TH08 Last Spell / Imperishable Shooting rule (op 176 playerNullify):
+    // Getting hit fails & ends the Last Spell immediately WITHOUT losing a life or power!
+    if (this.ecl.isLastSpellActive && this.mode !== 'spell') {
+      if (this.ecl.failLastSpellByPlayerHit(eclCtx)) {
+        this.player.invulnTimer = 95;
+        return;
+      }
+    }
+    this.player.triggerHit(this.audio, this.bullets);
+    this.ecl.markSpellFailed();
+  }
+
   private resolveCollisions(eclCtx: ReturnType<GameEngine['makeEclContext']>): void {
     const px = this.player.x;
     const py = this.player.y;
-    const hitR = this.player.team.hitboxRadius;
-    const grazeR = this.player.team.grazeRadius;
+    const hitR = this.player.hitboxRadius;
+    const grazeR = this.player.grazeRadius;
+    const isYoukai = this.player.isYoukaiActive;
 
     // A. Player Shots vs Enemies / Familiars
     for (let i = 0; i < this.player.shots.length; i++) {
@@ -318,7 +370,7 @@ export class GameEngine {
       for (let j = 0; j < this.ecl.enemies.length; j++) {
         const e = this.ecl.enemies[j];
         if (!e.active) continue;
-        // Authentic TH08 Rule: Youkai (focused) shots pass harmlessly through Familiars!
+        // Authentic TH08 Rule: Youkai shots pass harmlessly through Familiars (while Human destroys them)!
         if (s.isYoukaiShot && e.isFamiliar) continue;
 
         const dx = Math.abs(s.x - e.x);
@@ -328,16 +380,23 @@ export class GameEngine {
           this.audio.playSfx(e.life < e.maxLife * 0.25 ? 'se_damage01' : 'se_damage00', 0.24, 55);
           this.player.score += 100;
 
-          // TH08 Human Max (-80%..) generates Time Orbs directly when shooting enemies!
-          if (!s.isYoukaiShot && this.gauge.isHumanMax && (this.ecl.stageTick % 8 === 0)) {
+          // Authentic TH08 Time Orb generation:
+          // - Human Max (-80%..-100%): hitting enemies generates Time Orbs directly
+          // - Youkai Max (+80%..+100%): shooting bosses during Spell Cards also generates Time Orbs
+          if (!s.isYoukaiShot && this.gauge.isHumanMax && this.ecl.stageTick % 8 === 0) {
             this.gauge.addTimeOrb(1);
             this.player.score += 500;
+          } else if (s.isYoukaiShot && this.gauge.isYoukaiMax && e.isBoss && this.ecl.spell.active && this.ecl.stageTick % 12 === 0) {
+            this.gauge.addTimeOrb(1);
           }
 
           const killed = this.ecl.damageEnemy(e, s.damage, eclCtx);
           if (killed) {
             this.player.score += e.scoreValue;
-            if (this.gauge.isYoukaiMax) {
+            // Authentic TH08: destroying enemies at Human Max drops Time Orbs; at Youkai Max awards Time Orbs directly!
+            if (this.gauge.isHumanMax) {
+              this.bullets.spawnItem('time_orb', e.x, e.y);
+            } else if (this.gauge.isYoukaiMax) {
               this.gauge.addTimeOrb(e.isFamiliar ? 3 : 2);
             }
           }
@@ -348,10 +407,9 @@ export class GameEngine {
 
     // B. Active Player Bomb AoE damage
     if (this.player.bomb.active && this.player.bomb.timer % 4 === 0) {
-      const dmg = this.player.bomb.isLastSpell ? 34 : 24;
+      const dmg = this.player.bomb.isLastSpell ? 38 : 26;
       for (const e of this.ecl.enemies) {
         if (!e.active) continue;
-        // Marisa Master Spark hits column above player; others hit whole screen
         if (this.player.bomb.teamId === 1 && !this.player.bomb.isYoukai) {
           if (Math.abs(e.x - px) < 95 && e.y < py + 20) {
             this.ecl.damageEnemy(e, dmg * 1.45, eclCtx);
@@ -374,8 +432,7 @@ export class GameEngine {
       const hr = hitR + b.radius;
       if (canBeHit && d2 < hr * hr) {
         b.active = false;
-        this.player.triggerHit(this.audio, this.bullets);
-        this.ecl.markSpellFailed();
+        this.handlePlayerHit(eclCtx);
         break;
       }
 
@@ -387,8 +444,8 @@ export class GameEngine {
           this.player.score += 500;
           this.audio.playSfx('se_graze', 0.45, 45);
           this.bullets.spawnBurst(px, py, '#e9d5ff', 3);
-          // Authentic TH08: Grazing as Youkai shifts gauge toward Youkai & awards Time Orbs!
-          if (this.player.isFocused) {
+          // Authentic TH08: Grazing as Youkai shifts gauge toward Youkai & awards Time Orbs at Youkai Max!
+          if (isYoukai) {
             this.gauge.shiftToward(true, 1.4);
             if (this.gauge.isYoukaiMax) this.gauge.addTimeOrb(1);
           }
@@ -409,8 +466,7 @@ export class GameEngine {
       const perp = Math.abs(-rx * sin + ry * cos);
       const halfW = l.width * 0.34;
       if (canBeHit && perp < halfW + hitR) {
-        this.player.triggerHit(this.audio, this.bullets);
-        this.ecl.markSpellFailed();
+        this.handlePlayerHit(eclCtx);
         break;
       }
       if (l.grazeCooldown === 0 && perp < halfW + grazeR && this.player.respawnTimer === 0) {
@@ -418,20 +474,23 @@ export class GameEngine {
         this.player.graze++;
         this.player.score += 500;
         this.audio.playSfx('se_graze', 0.4, 55);
+        if (isYoukai) {
+          this.gauge.shiftToward(true, 1.0);
+          if (this.gauge.isYoukaiMax) this.gauge.addTimeOrb(1);
+        }
       }
     }
 
-    // E. Enemy Body Contact vs Player (TH08 Rule: Youkai can pass through Familiars safely!)
+    // E. Enemy Body Contact vs Player (Authentic TH08 Rule: Youkai passes safely through Familiars; Human collides!)
     if (canBeHit) {
       for (const e of this.ecl.enemies) {
         if (!e.active || (e.flags & 0x0a) !== 0) continue;
-        if (e.isFamiliar && this.player.isFocused) continue;
+        if (e.isFamiliar && isYoukai) continue;
         const dx = e.x - px;
         const dy = e.y - py;
         const r = Math.min(e.hitboxW, e.hitboxH) * 0.35 + hitR;
         if (dx * dx + dy * dy < r * r) {
-          this.player.triggerHit(this.audio, this.bullets);
-          this.ecl.markSpellFailed();
+          this.handlePlayerHit(eclCtx);
           break;
         }
       }
@@ -477,13 +536,18 @@ export class GameEngine {
       }
       case 'point': {
         this.player.pointItems++;
-        const high = this.player.y <= 140;
-        const val = high ? 100000 + this.gauge.timeOrbs * 100 : 50000;
+        const high = this.player.y <= POC_Y;
+        const baseByDiff = [50000, 100000, 150000, 200000, 200000][this.diff] ?? 100000;
+        const maxVal = baseByDiff + this.gauge.timeOrbs * 10;
+        const val = high
+          ? maxVal
+          : Math.floor((maxVal * Math.max(0.25, 1 - (this.player.y - POC_Y) / 420)) / 10) * 10;
         this.player.score += val;
         this.audio.playSfx('se_item00', 0.45, 35);
         this.bullets.spawnFloatingText(x, y, String(val), high ? '#fde047' : '#93c5fd');
-        // Check 1UP Extend by Point Items (classic TH08!)
-        if (this.extendIndex < this.extendPoints.length && this.player.pointItems >= this.extendPoints[this.extendIndex]) {
+        // Authentic TH08 1UP Extend thresholds (Story: 50/125/200/300/450, Extra: 200/500)
+        const extendsArr = this.mode === 'extra' ? this.extraExtendPoints : this.storyExtendPoints;
+        if (this.extendIndex < extendsArr.length && this.player.pointItems >= extendsArr[this.extendIndex]) {
           this.extendIndex++;
           this.player.lives = Math.min(8, this.player.lives + 1);
           this.audio.playSfx('se_extend', 0.95, 100);
@@ -575,7 +639,14 @@ export class GameEngine {
       if (this.pauseCursor === 0) {
         this.subState = 'playing';
       } else if (this.pauseCursor === 1) {
-        void this.startRun(this.mode, this.diff, this.teamId, this.stage.key, this.spellPracticeTarget ?? undefined);
+        void this.startRun(
+          this.mode,
+          this.diff,
+          this.teamId,
+          this.stage.key,
+          this.spellPracticeTarget ?? undefined,
+          this.soloMode,
+        );
       } else {
         this.onReturnTitle();
       }
@@ -592,6 +663,13 @@ export class GameEngine {
       }
       if (this.stage.key === '6a' || this.stage.key === '6b' || this.stage.key === 'ex') {
         this.onGoEnding(this.stage.key);
+        return;
+      }
+      // Authentic TH08 5:00 AM Dawn Game Over check in Story Mode!
+      if (this.mode === 'story' && this.gauge.isDawn) {
+        this.dawnGameOver = true;
+        this.gameOverCursor = 1;
+        this.subState = 'game_over';
         return;
       }
       if (this.stage.key === '5') {
@@ -626,15 +704,27 @@ export class GameEngine {
   }
 
   private updateGameOver(input: InputManager): void {
-    if (input.menuRepeat('up') || input.menuRepeat('down')) {
+    const canContinue =
+      this.mode === 'spell' ||
+      (!this.dawnGameOver && this.mode !== 'extra' && this.gauge.nightMinutes + 30 < 29 * 60);
+    if (!canContinue) {
+      this.gameOverCursor = 1;
+    } else if (input.menuRepeat('up') || input.menuRepeat('down')) {
       this.gameOverCursor = 1 - this.gameOverCursor;
       this.audio.playSfx('se_select00', 0.7, 40);
     }
     if (input.justPressed('shot')) {
       this.audio.playSfx('se_ok00', 0.8, 50);
-      if (this.gameOverCursor === 0) {
+      if (this.gameOverCursor === 0 && canContinue) {
         if (this.mode === 'spell') {
-          void this.startRun('spell', this.diff, this.teamId, this.stage.key, this.spellPracticeTarget ?? undefined);
+          void this.startRun(
+            'spell',
+            this.diff,
+            this.teamId,
+            this.stage.key,
+            this.spellPracticeTarget ?? undefined,
+            this.soloMode,
+          );
         } else {
           // Continue (+30 min on Night Clock, reset score ones digit to continues count like authentic Touhou!)
           this.continuesUsed++;
@@ -1043,18 +1133,37 @@ export class GameEngine {
         ctx.fillText(sub, FIELD_CX, by + 44);
       });
     } else if (this.subState === 'game_over') {
-      ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", serif';
-      ctx.fillStyle = '#f87171';
-      ctx.fillText(this.mode === 'spell' ? '符卡挑战失败' : '满身疮痍 · 游戏结束', FIELD_CX, 150);
+      const canContinue =
+        this.mode === 'spell' ||
+        (!this.dawnGameOver && this.mode !== 'extra' && this.gauge.nightMinutes + 30 < 29 * 60);
+      ctx.font = 'bold 22px "PingFang SC", "Microsoft YaHei", serif';
+      ctx.fillStyle = this.dawnGameOver ? '#fde68a' : '#f87171';
+      ctx.fillText(
+        this.mode === 'spell'
+          ? '符卡挑战失败'
+          : this.dawnGameOver
+            ? '黎明将至（5:00 AM）· 异变未解'
+            : '满身疮痍 · 游戏结束',
+        FIELD_CX,
+        150,
+      );
+      if (this.dawnGameOver) {
+        ctx.font = '12px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('天已破晓，无法再续关，请重新挑战或收集更多刻符。', FIELD_CX, 178);
+      }
       const items =
         this.mode === 'spell'
           ? ['重试本张符卡', '返回标题画面']
-          : ['续关继续（刻限 +30分钟）', '放弃并返回标题'];
+          : canContinue
+            ? ['续关继续（刻限 +30分钟）', '放弃并返回标题']
+            : ['无法续关（已到黎明/Extra）', '返回标题画面'];
       items.forEach((label, idx) => {
+        const disabled = idx === 0 && !canContinue;
         const sel = idx === this.gameOverCursor;
         ctx.font = sel ? 'bold 16px "PingFang SC", "Microsoft YaHei", sans-serif' : '15px "PingFang SC", "Microsoft YaHei", sans-serif';
-        ctx.fillStyle = sel ? '#fde047' : '#cbd5e1';
-        ctx.fillText(sel ? `▶ ${label}` : label, FIELD_CX, 225 + idx * 36);
+        ctx.fillStyle = disabled ? '#64748b' : sel ? '#fde047' : '#cbd5e1';
+        ctx.fillText(sel && !disabled ? `▶ ${label}` : label, FIELD_CX, 225 + idx * 36);
       });
     }
     ctx.restore();

@@ -65,7 +65,11 @@ export class HudRenderer {
     ctx.fillText(DIFFICULTY_NAMES[game.diff], 528, 40);
 
     // Active mode subtitle
-    if (game.mode === 'spell') {
+    if (game.ecl.isLastSpellActive) {
+      ctx.font = 'bold 10px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#f472b6';
+      ctx.fillText('★ 终符模式 (禁雷 · 中弹不扣残)', 528, 55);
+    } else if (game.mode === 'spell') {
       ctx.font = '10px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = '#fde047';
       ctx.fillText('符卡练习模式', 528, 55);
@@ -145,9 +149,17 @@ export class HudRenderer {
     ctx.fillStyle = '#fde68a';
     ctx.fillText(game.gauge.formatClock(), SCREEN_W - 14, 276);
 
-    // Active Partner Tag (Human / Youkai switch indicator)
-    const activeChar = game.player.isFocused ? game.player.team.youkaiNameJa : game.player.team.humanNameJa;
-    const tagCol = game.player.isFocused ? game.player.team.youkaiColor : game.player.team.accentColor;
+    // Active Partner / Solo Tag
+    const activeChar = game.player.activeCharacterName;
+    const tagCol = game.player.activeAccentColor;
+    const modeLabel =
+      game.soloMode === 'human'
+        ? '◆ 单人模式 · 人类侧'
+        : game.soloMode === 'youkai'
+          ? '◆ 单人模式 · 妖怪侧'
+          : game.player.isYoukaiActive
+            ? '● 妖怪侧 (低速/聚焦)'
+            : '○ 人类侧 (高速/广域)';
     ctx.fillStyle = 'rgba(12, 6, 28, 0.72)';
     ctx.fillRect(rx, 290, SCREEN_W - rx - 14, 38);
     ctx.strokeStyle = tagCol;
@@ -157,7 +169,7 @@ export class HudRenderer {
     ctx.textAlign = 'left';
     ctx.font = '10px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = tagCol;
-    ctx.fillText(game.player.isFocused ? '● 妖怪侧 (低速/聚焦)' : '○ 人类侧 (高速/广域)', rx + 8, 305);
+    ctx.fillText(modeLabel, rx + 8, 305);
     ctx.font = 'bold 12px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#f8fafc';
     ctx.fillText(activeChar, rx + 8, 322);
