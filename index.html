@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>东方永夜抄 ～ Imperishable Night (中文网页版)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #05030a;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #stage-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100vw;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    #game-canvas {
+      display: block;
+      background: #000;
+      box-shadow: 0 0 48px rgba(120, 60, 190, 0.35), 0 0 0 1px rgba(255,255,255,0.08);
+      image-rendering: auto;
+      touch-action: none;
+    }
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: #06040d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #d8c8f0;
+      gap: 14px;
+      z-index: 30;
+      transition: opacity 0.35s ease;
+      padding: 20px;
+      text-align: center;
+    }
+    #loading-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .load-title {
+      font-size: clamp(18px, 5vw, 26px);
+      letter-spacing: 0.18em;
+      color: #f4e8ff;
+      text-shadow: 0 0 16px rgba(175, 110, 255, 0.7);
+    }
+    .load-bar-bg {
+      width: min(320px, 82vw);
+      height: 8px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(190,150,255,0.35);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .load-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #7c3aed, #d946ef, #f472b6);
+      transition: width 0.15s ease;
+    }
+    .load-sub {
+      font-size: 12px;
+      color: #a899c4;
+      letter-spacing: 0.06em;
+    }
+    #controls-hint {
+      position: fixed;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: rgba(220, 205, 245, 0.68);
+      background: rgba(10, 6, 22, 0.75);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(170, 130, 240, 0.25);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 15;
+    }
+    /* Mobile Touch Controls Bar */
+    #mobile-controls {
+      display: none;
+      width: 100%;
+      max-width: 680px;
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+    .mobile-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .m-btn {
+      appearance: none;
+      border: 1px solid rgba(200, 165, 255, 0.42);
+      background: rgba(26, 14, 52, 0.85);
+      color: #f4ecff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 11px 14px;
+      border-radius: 12px;
+      min-width: 62px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      touch-action: manipulation;
+    }
+    .m-btn:active, .m-btn.active {
+      background: rgba(139, 92, 246, 0.78);
+      border-color: #fde047;
+      color: #fff;
+      transform: scale(0.96);
+    }
+    .m-btn.bomb {
+      background: rgba(140, 24, 62, 0.85);
+      border-color: rgba(251, 113, 133, 0.65);
+    }
+    .m-btn.bomb:active {
+      background: rgba(225, 29, 72, 0.92);
+    }
+    .m-btn.focus.active {
+      background: rgba(168, 85, 247, 0.88);
+      border-color: #f0abfc;
+    }
+    .m-btn.auto.active {
+      background: rgba(16, 130, 90, 0.85);
+      border-color: #6ee7b7;
+    }
+    #touch-tip {
+      display: none;
+      font-size: 11px;
+      color: rgba(215, 200, 245, 0.68);
+      margin-top: 4px;
+      text-align: center;
+    }
+    @media (hover: none) and (pointer: coarse), (max-width: 820px) {
+      #controls-hint { display: none; }
+      #mobile-controls { display: flex; }
+      #touch-tip { display: block; }
+    }
+  </style>
+  <script type="module" crossorigin src="./assets/index-CGDHG2vX.js"></script>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="game-canvas" width="640" height="480"></canvas>
+    <div id="touch-tip">触屏玩法：手指在画面上滑动即可跟手移动自机 · 菜单可直接点按选择</div>
+    <div id="mobile-controls" aria-label="移动端触控面板">
+      <div class="mobile-group">
+        <button class="m-btn auto active" id="btn-auto-shot" type="button">自动射击:开</button>
+        <button class="m-btn focus" id="btn-focus" type="button">低速/妖怪</button>
+      </div>
+      <div class="mobile-group">
+        <button class="m-btn bomb" id="btn-bomb" type="button">符卡 Bomb</button>
+        <button class="m-btn" id="btn-back" type="button">返回/暂停</button>
+      </div>
+    </div>
+    <div id="loading-overlay">
+      <div class="load-title">东方永夜抄 ～ Imperishable Night.</div>
+      <div class="load-bar-bg"><div class="load-bar-fill" id="load-bar"></div></div>
+      <div class="load-sub" id="load-status">正在初始化东方永夜抄引擎...</div>
+    </div>
+  </div>
+  <div id="controls-hint">
+    移动: ↑↓←→ / WASD · 射击/确认: Z · 符卡/取消: X · 低速/妖怪切换: Shift · 暂停: Esc · 跳过对话: Ctrl
+  </div>
+</body>
+</html>
